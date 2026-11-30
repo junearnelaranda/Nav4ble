@@ -28,7 +28,7 @@ void main() {
     await tester.tap(find.text('Privacy Policy'));
     await tester.pumpAndSettle();
     expect(find.byType(LegalScreen), findsOneWidget);
-    expect(find.text('What other users can see'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('What other users can see'), 300);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -96,7 +96,12 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(_app(const LegalScreen(doc: LegalDoc.privacy)));
-    expect(find.textContaining('Top Contributors leaderboard'), findsOneWidget);
+    expect(find.text('Last updated November 30, 2026'), findsOneWidget);
+    expect(find.text('If you continue with Google'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('Top Contributors leaderboard'),
+      300,
+    );
     await tester.scrollUntilVisible(
       find.text('Read the Terms of Service'),
       300,

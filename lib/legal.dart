@@ -32,7 +32,8 @@ class LegalScreen extends StatelessWidget {
 
   final LegalDoc doc;
 
-  static const updated = 'Last updated November 8, 2026';
+  static const termsUpdated = 'Last updated November 8, 2026';
+  static const privacyUpdated = 'Last updated November 30, 2026';
 
   static void open(BuildContext context, LegalDoc doc) {
     Navigator.of(context).push(
@@ -54,7 +55,7 @@ class LegalScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
             Text(
-              updated,
+              doc == LegalDoc.terms ? termsUpdated : privacyUpdated,
               style: TextStyle(
                 color: context.navAbleSecondaryText,
                 fontSize: 13,
@@ -158,6 +159,17 @@ const _privacy = [
         'information; and the points you earn.',
   ),
   (
+    'If you continue with Google',
+    'Google sends NavAble your name, email address, a link to your Google '
+        'profile picture and your Google account ID. NavAble uses them only '
+        'to create your account, sign you in and show your name as described '
+        'below; it does not show your Google picture. NavAble never sees your '
+        'Google password, has no access to your Gmail, Drive or other Google '
+        'data, and does not sell this information or use it for advertising. '
+        "You can remove NavAble's access in your Google Account settings. "
+        'That does not delete your NavAble account; see Your choices.',
+  ),
+  (
     "What other users can see",
     'Your full name, profile photo, level and points appear on the Top '
         'Contributors leaderboard. Places and photos that admins approve are '
@@ -179,7 +191,8 @@ const _privacy = [
   ),
   (
     'Services NavAble uses',
-    'Supabase stores accounts, reports and photos. Google Maps Platform '
+    'Supabase stores accounts, reports and photos. Google handles sign-in '
+        'if you choose it. Google Maps Platform '
         'powers Explore search, and Directions opens Google Maps. OpenStreetMap '
         'services provide the map, place search and routes. Photo scanning '
         'runs on your phone when possible; otherwise the photo is sent to '
