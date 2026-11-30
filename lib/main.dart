@@ -47,6 +47,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<AuthState>? _authSubscription;
   bool _recoveryOpen = false;
 
@@ -56,14 +57,41 @@ class _MyAppState extends State<MyApp> {
     if (widget.initialRecovery) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openRecovery());
     }
-    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((
-      state,
-    ) {
-      if (state.event != AuthChangeEvent.passwordRecovery) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _openRecovery();
-      });
-    });
+    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
+      (state) {
+        if (state.event == AuthChangeEvent.signedIn &&
+            AuthService.googleSignInPending) {
+          AuthService.googleSignInPending = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _openHome());
+          return;
+        }
+        if (state.event != AuthChangeEvent.passwordRecovery) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _openRecovery();
+        });
+      },
+      onError: (Object error) {
+        final message = AuthService.redirectErrorMessage(error);
+        if (message == null) return;
+        AuthService.googleSignInPending = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _messengerKey.currentState?.showSnackBar(
+            SnackBar(content: Text(message)),
+          );
+        });
+      },
+    );
+  }
+
+  /// Back from Google and signed in: leave the account screens.
+  void _openHome() {
+    if (!mounted) return;
+    _navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => const SplashScreen(nextScreen: HomeScreen()),
+      ),
+      (route) => false,
+    );
   }
 
   void _openRecovery() {
@@ -95,6 +123,7 @@ class _MyAppState extends State<MyApp> {
       valueListenable: NavAblePreferences.themeMode,
       builder: (context, themeMode, _) => MaterialApp(
         navigatorKey: _navigatorKey,
+        scaffoldMessengerKey: _messengerKey,
         title: 'NavAble',
         debugShowCheckedModeBanner: false,
         theme: NavAbleTheme.light,

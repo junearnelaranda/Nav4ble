@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'navable_design.dart';
 
 import 'services/auth_service.dart';
+import 'widgets/website_help_notice.dart';
 
 const Color _navAbleNavy = NavAblePalette.navy;
 const Color _navAbleGreen = NavAblePalette.green;
@@ -169,7 +170,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                                     _showSupportMessage('Help Center'),
                               ),
                               const SizedBox(height: 26),
-                              const _HelpNotice(),
+                              const WebsiteHelpNotice(
+                                title: 'Need help resetting your password?',
+                              ),
                             ],
                           ),
                         ),
@@ -492,52 +495,6 @@ class _SupportAction extends StatelessWidget {
           fontWeight: FontWeight.w800,
           letterSpacing: 0,
         ),
-      ),
-    );
-  }
-}
-
-class _HelpNotice extends StatelessWidget {
-  const _HelpNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _navAbleAccent.withValues(alpha: 0.92),
-        border: Border.all(color: const Color(0xFFDDE5DF)),
-        borderRadius: BorderRadius.circular(NavAbleRadius.card),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, color: _navAbleGreen, size: 20),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: 'Need help resetting your password?\n',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: _navAbleNavy,
-                ),
-                children: [
-                  TextSpan(
-                    text:
-                        'Contact our support team if you no longer have access to your registered email address.',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      color: _navAbleText,
-                    ),
-                  ),
-                ],
-              ),
-              style: TextStyle(fontSize: 12, height: 1.5, letterSpacing: 0),
-            ),
-          ),
-        ],
       ),
     );
   }

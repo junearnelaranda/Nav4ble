@@ -153,11 +153,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // renew while offline), go back to login instead of leaving the user
       // on signed-in screens that can no longer scan or submit.
       _authSubscription = Supabase.instance.client.auth.onAuthStateChange
-          .listen((state) {
-            if (state.event == AuthChangeEvent.signedOut && !_signingOut) {
-              _returnToLogin();
-            }
-          });
+          .listen(
+            (state) {
+              // New listeners also get earlier events, such as a sign-out
+              // from before this sign-in, so check that it still holds.
+              if (state.event == AuthChangeEvent.signedOut &&
+                  !_signingOut &&
+                  Supabase.instance.client.auth.currentSession == null) {
+                _returnToLogin();
+              }
+            },
+            onError: (_) {}, // Offline: the sign-out event above decides.
+          );
     }
   }
 

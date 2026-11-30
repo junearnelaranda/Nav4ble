@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'profile_picture.dart';
@@ -43,6 +46,7 @@ class AuthService {
     required String firstName,
     required String lastName,
   }) async {
+    googleSignInPending = false;
     return await supabase.auth.signUp(
       email: email.trim(),
       password: password,
@@ -55,14 +59,101 @@ class AuthService {
     required String email,
     required String password,
   }) async {
+    googleSignInPending = false;
     return await supabase.auth.signInWithPassword(
       email: email.trim(),
       password: password,
     );
   }
 
+  /// True from opening Google until it sends the user back signed in, so the
+  /// app knows to leave the account screens (see main.dart).
+  static bool googleSignInPending = false;
+
+  /// Where Supabase sends the user back to after Google or an email link.
+  static String get _redirectTo =>
+      kIsWeb ? Uri.base.origin : 'navable://auth-callback/';
+
+  /// Opens Google's sign-in page. Works for new and existing accounts.
+  /// Success here means the page opened, not that the user is signed in yet.
+  Future<AuthResult> signInWithGoogle() async {
+    try {
+      if (await _googleEnabled() == false) {
+        return const AuthResult(
+          isSuccess: false,
+          message:
+              'Google sign-in is not available yet. Use your email instead.',
+        );
+      }
+      googleSignInPending = true;
+      final opened = await _auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: _redirectTo,
+        // Lets people choose the account instead of reusing the last one.
+        queryParams: const {'prompt': 'select_account'},
+      );
+      if (opened) return const AuthResult(isSuccess: true);
+    } catch (_) {
+      // Handled below: nothing opened.
+    }
+    googleSignInPending = false;
+    return const AuthResult(
+      isSuccess: false,
+      message: 'Could not open Google. Check your connection and try again.',
+    );
+  }
+
+  /// Whether Google is switched on in Supabase, or null when that could not
+  /// be checked. Without this, a switched-off provider opens a raw error page.
+  Future<bool?> _googleEnabled() async {
+    const url = String.fromEnvironment('SUPABASE_URL');
+    const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+    try {
+      final response = await http
+          .get(Uri.parse('$url/auth/v1/settings'), headers: {'apikey': key})
+          .timeout(const Duration(seconds: 6));
+      return response.statusCode == 200 ? googleEnabledIn(response.body) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @visibleForTesting
+  static bool? googleEnabledIn(String settings) {
+    try {
+      final body = jsonDecode(settings);
+      final external = body is Map ? body['external'] : null;
+      final google = external is Map ? external['google'] : null;
+      return google is bool ? google : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// What to tell the user when coming back from Google or an email link
+  /// failed. Null for errors that have nothing to do with that.
+  static String? redirectErrorMessage(Object error) {
+    if (error is! AuthException || error.code == null) return null;
+    if (error.statusCode == 'otp_expired') {
+      return 'That email link has expired. Request a new one.';
+    }
+    if (error.code == 'access_denied' && error.statusCode == null) {
+      return 'Google sign-in was cancelled.';
+    }
+    if (const {
+      'access_denied',
+      'server_error',
+      'invalid_request',
+      'temporarily_unavailable',
+    }.contains(error.code)) {
+      return 'Could not sign in with Google. Try again, or use your email.';
+    }
+    return null;
+  }
+
   // LOGOUT
   Future<void> logout() async {
+    googleSignInPending = false;
     await supabase.auth.signOut();
     _profileImageBytes = null;
     _profileImageOwner = null;
@@ -164,10 +255,7 @@ class AuthService {
   Future<String> resetPassword(String email) async {
     if (!isValidEmail(email)) return 'Enter a valid email address.';
     try {
-      await _auth.resetPasswordForEmail(
-        email.trim(),
-        redirectTo: kIsWeb ? Uri.base.origin : 'navable://auth-callback/',
-      );
+      await _auth.resetPasswordForEmail(email.trim(), redirectTo: _redirectTo);
       return 'If an account exists for that email, a reset link has been sent.';
     } on AuthException catch (error) {
       return messageFor(error);

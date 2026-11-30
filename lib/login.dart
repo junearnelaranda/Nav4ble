@@ -7,11 +7,20 @@ import 'home.dart';
 import 'navable_design.dart';
 import 'register.dart';
 import 'splash.dart';
+import 'legal.dart';
+import 'widgets/google_button.dart';
 
 const Color kNavAbleNavy = NavAblePalette.navy;
 const Color kNavAbleGreen = NavAblePalette.green;
 const Color kNavAbleAccent = NavAblePalette.accent;
 const Color kNavAbleText = NavAblePalette.text;
+
+const _googleLegalStyle = TextStyle(
+  color: kNavAbleGreen,
+  fontSize: 12,
+  fontWeight: FontWeight.w700,
+  decoration: TextDecoration.underline,
+);
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -32,6 +41,7 @@ class _LoginScreenState extends State<LoginScreen>
   String? _loginError;
   bool _credentialsRejected = false;
   bool _isLoading = false;
+  bool _googleLoading = false;
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
@@ -117,6 +127,21 @@ class _LoginScreenState extends State<LoginScreen>
       _fadeRoute(const SplashScreen(nextScreen: HomeScreen())),
       (route) => false,
     );
+  }
+
+  /// The app opens Home once Google sends the user back (see main.dart).
+  Future<void> _signInWithGoogle() async {
+    if (_isLoading || _googleLoading) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _googleLoading = true);
+    final result = await _authService.signInWithGoogle();
+    if (!mounted) return;
+    setState(() => _googleLoading = false);
+    if (!result.isSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.message ?? 'Could not open Google.')),
+      );
+    }
   }
 
   Future<void> _continueAsGuest() async {
@@ -325,6 +350,44 @@ class _LoginScreenState extends State<LoginScreen>
                               const SizedBox(height: 24),
                               const _DividerLabel(),
                               const SizedBox(height: 20),
+                              GoogleButton(
+                                label: 'Sign In with Google',
+                                isLoading: _googleLoading,
+                                onPressed: _signInWithGoogle,
+                              ),
+                              const SizedBox(height: 8),
+                              // A first Google sign-in creates the account.
+                              Text.rich(
+                                TextSpan(
+                                  text:
+                                      'By continuing with Google, you agree '
+                                      'to the ',
+                                  children: [
+                                    legalLink(
+                                      context,
+                                      'Terms of Service',
+                                      LegalDoc.terms,
+                                      _googleLegalStyle,
+                                    ),
+                                    const TextSpan(text: ' and '),
+                                    legalLink(
+                                      context,
+                                      'Privacy Policy',
+                                      LegalDoc.privacy,
+                                      _googleLegalStyle,
+                                    ),
+                                    const TextSpan(text: '.'),
+                                  ],
+                                ),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFF344054),
+                                  fontSize: 12,
+                                  height: 1.5,
+                                  letterSpacing: 0,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
                               SizedBox(
                                 width: double.infinity,
                                 height: NavAbleSize.primaryButton,
