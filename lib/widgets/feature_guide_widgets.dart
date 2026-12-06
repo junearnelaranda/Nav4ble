@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 
 import '../community_reports_api.dart';
 import '../guides_api.dart';
@@ -222,7 +222,17 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
             onTap: _toggle,
           ),
         if (open == null)
-          widget.placeCard
+          _ConfirmedFeatures(
+            confirmed: _guides == null
+                ? null
+                : {
+                    for (final feature in widget.features)
+                      if (_guidesFor(feature).isNotEmpty ||
+                          _photosFor(feature).isNotEmpty)
+                        featureKey(feature),
+                  },
+            child: widget.placeCard,
+          )
         else if (_guidesFor(open).isEmpty)
           FeatureGuideEmptyView(
             featureName: open,
@@ -247,6 +257,186 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
       ],
     );
   }
+}
+
+/// Which of a [PlaceGuidePanel]'s features visitors confirmed with an
+/// approved guide or a verified photo, for the [PlaceFeatureTags] in its
+/// place card. Null until the guides load.
+class _ConfirmedFeatures extends InheritedWidget {
+  const _ConfirmedFeatures({required this.confirmed, required super.child});
+
+  final Set<String>? confirmed;
+
+  static Set<String>? of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_ConfirmedFeatures>()
+      ?.confirmed;
+
+  @override
+  bool updateShouldNotify(_ConfirmedFeatures oldWidget) {
+    final before = oldWidget.confirmed;
+    final now = confirmed;
+    if (before == null || now == null) return before != now;
+    return before.length != now.length || !before.containsAll(now);
+  }
+}
+
+/// A place's feature tags. Inside a [PlaceGuidePanel] they show which
+/// features visitors confirmed (green, with a check) and which only NavAble
+/// listed (dashed); anywhere else, or before guides load, they show plainly.
+class PlaceFeatureTags extends StatelessWidget {
+  const PlaceFeatureTags({super.key, required this.features});
+
+  final List<String> features;
+
+  @override
+  Widget build(BuildContext context) {
+    final confirmed = _ConfirmedFeatures.of(context);
+    bool isConfirmed(String feature) =>
+        confirmed?.contains(featureKey(feature)) ?? false;
+    final anyConfirmed = features.any(isConfirmed);
+    final anyListed = confirmed != null && !features.every(isConfirmed);
+    const legendStyle = TextStyle(color: NavAblePalette.text, fontSize: 11);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 5,
+          runSpacing: 5,
+          children: [
+            for (final feature in features)
+              _FeatureTag(
+                label: feature,
+                state: confirmed == null
+                    ? _TagState.plain
+                    : isConfirmed(feature)
+                    ? _TagState.confirmed
+                    : _TagState.listed,
+              ),
+          ],
+        ),
+        if (anyConfirmed || anyListed) ...[
+          const SizedBox(height: 5),
+          ExcludeSemantics(
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 2,
+              children: [
+                if (anyConfirmed)
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 12,
+                        color: NavAblePalette.greenDark,
+                      ),
+                      SizedBox(width: 3),
+                      Text('Confirmed by visitors', style: legendStyle),
+                    ],
+                  ),
+                if (anyListed)
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CustomPaint(
+                        size: Size(14, 9),
+                        painter: _DashedBoxPainter(),
+                      ),
+                      SizedBox(width: 3),
+                      Text('Listed by NavAble', style: legendStyle),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+enum _TagState { plain, confirmed, listed }
+
+class _FeatureTag extends StatelessWidget {
+  const _FeatureTag({required this.label, required this.state});
+
+  static const _green = Color(0xFF147A39);
+  static const _gray = Color(0xFF5A6773);
+
+  final String label;
+  final _TagState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final listed = state == _TagState.listed;
+    final text = Text(
+      label.toUpperCase(),
+      style: TextStyle(
+        color: listed ? _gray : _green,
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      child: state == _TagState.confirmed
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.check_circle_rounded, size: 12, color: _green),
+                const SizedBox(width: 3),
+                Flexible(child: text),
+              ],
+            )
+          : text,
+    );
+    return Semantics(
+      label: switch (state) {
+        _TagState.plain => label,
+        _TagState.confirmed => '$label, confirmed by visitors',
+        _TagState.listed => '$label, listed by NavAble, not confirmed yet',
+      },
+      excludeSemantics: true,
+      child: listed
+          ? CustomPaint(painter: const _DashedBoxPainter(), child: content)
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFFDDF8E4),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: content,
+            ),
+    );
+  }
+}
+
+/// A dashed rounded outline: a feature only NavAble listed.
+class _DashedBoxPainter extends CustomPainter {
+  const _DashedBoxPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF7D8B97)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(0.5),
+          const Radius.circular(5),
+        ),
+      );
+    for (final metric in outline.computeMetrics()) {
+      for (var start = 0.0; start < metric.length; start += 6) {
+        canvas.drawPath(metric.extractPath(start, start + 3.5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBoxPainter oldDelegate) => false;
 }
 
 class _FeatureIconRow extends StatefulWidget {
@@ -967,7 +1157,7 @@ class FeatureGuideEmptyView extends StatelessWidget {
       children: [
         if (communityReports.isEmpty)
           const Text(
-            'Nobody has shared where this feature is yet.',
+            'Listed by NavAble. No visitor has confirmed it yet.',
             style: note,
           )
         else ...[
@@ -981,9 +1171,11 @@ class FeatureGuideEmptyView extends StatelessWidget {
         ],
         const SizedBox(height: 10),
         if (isGuest)
-          const Text(
-            'Sign in to add where to find it',
-            style: TextStyle(
+          Text(
+            communityReports.isEmpty
+                ? 'Sign in to help confirm it'
+                : 'Sign in to add where to find it',
+            style: const TextStyle(
               color: NavAblePalette.navy,
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -993,7 +1185,11 @@ class FeatureGuideEmptyView extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: onAdd,
             icon: const Icon(Icons.add_location_alt_outlined),
-            label: const Text('Add where to find it'),
+            label: Text(
+              communityReports.isEmpty
+                  ? 'Help confirm it'
+                  : 'Add where to find it',
+            ),
           ),
       ],
     );

@@ -1115,13 +1115,8 @@ class _PlaceDetailsCardState extends State<_PlaceDetailsCard> {
                         emphasized: true,
                       ),
                       const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 5,
-                        runSpacing: 5,
-                        children: [
-                          for (final feature in location.features.take(4))
-                            _PlaceTag(label: feature.toUpperCase()),
-                        ],
+                      PlaceFeatureTags(
+                        features: location.features.take(4).toList(),
                       ),
                     ],
                     const SizedBox(height: 8),
@@ -1384,33 +1379,6 @@ class _NearbyLocationMessage extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PlaceTag extends StatelessWidget {
-  const _PlaceTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFFDDF8E4),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: Color(0xFF147A39),
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
       ),
     );
   }

@@ -267,8 +267,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(icon('Parking'));
     await tester.pumpAndSettle();
-    expect(find.text('Sign in to add where to find it'), findsOneWidget);
-    expect(find.text('Add where to find it'), findsNothing);
+    expect(find.text('Sign in to help confirm it'), findsOneWidget);
+    expect(find.text('Help confirm it'), findsNothing);
   });
 
   testWidgets('signed-in users can add a guide', (tester) async {
@@ -278,10 +278,10 @@ void main() {
     await tester.tap(icon('Parking'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Nobody has shared where this feature is yet.'),
+      find.text('Listed by NavAble. No visitor has confirmed it yet.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Add where to find it'));
+    await tester.tap(find.text('Help confirm it'));
     expect(harness.added, ['Parking']);
   });
 
@@ -324,7 +324,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Beside the supermarket'), findsNothing);
     expect(
-      find.text('Nobody has shared where this feature is yet.'),
+      find.text('Listed by NavAble. No visitor has confirmed it yet.'),
       findsOneWidget,
     );
   });
@@ -486,7 +486,7 @@ void main() {
       expect(find.text('Basement parking'), findsNothing);
       expect(find.textContaining('June A.'), findsOneWidget);
       expect(
-        find.text('Nobody has shared where this feature is yet.'),
+        find.text('Listed by NavAble. No visitor has confirmed it yet.'),
         findsNothing,
       );
       await tester.tap(find.text('Add where to find it'));
@@ -547,7 +547,7 @@ void main() {
       await tester.tap(icon('Elevator'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Nobody has shared where this feature is yet.'),
+        find.text('Listed by NavAble. No visitor has confirmed it yet.'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -588,6 +588,95 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(icon('Elevator'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('place feature tags', () {
+    Widget tagsInPanel({
+      required List<FeatureGuide> guides,
+      List<CommunityReport> reports = const [],
+    }) => app(
+      PlaceGuidePanel(
+        locationId: 'place-a',
+        features: const ['Accessible entrance', 'Elevator', 'Parking'],
+        isGuest: false,
+        placeCard: const PlaceFeatureTags(
+          features: ['Accessible entrance', 'Elevator', 'Parking'],
+        ),
+        loadGuides: returns(guides),
+        loadCommunityReports: (_) async => reports,
+        onSpotChanged: (_) {},
+        onAddGuide: (_) {},
+        onGoToSpot: (_) {},
+        onDirections: () {},
+      ),
+    );
+
+    testWidgets('marks features visitors confirmed', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        tagsInPanel(
+          guides: [guide()],
+          reports: [
+            verifiedPhoto(category: 'Step-free entrance', comment: 'Door'),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Elevator, confirmed by visitors'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Accessible entrance, confirmed by visitors'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Parking, listed by NavAble, not confirmed yet'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(2));
+      semantics.dispose();
+    });
+
+    testWidgets('explains the two looks', (tester) async {
+      await tester.pumpWidget(tagsInPanel(guides: [guide()]));
+      await tester.pumpAndSettle();
+      expect(find.text('Confirmed by visitors'), findsOneWidget);
+      expect(find.text('Listed by NavAble'), findsOneWidget);
+    });
+
+    testWidgets('outside a guide panel tags show plainly', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        app(const PlaceFeatureTags(features: ['Elevator'])),
+      );
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Elevator'), findsOneWidget);
+      expect(find.text('Listed by NavAble'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('tags fit a narrow phone with large text', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const SizedBox(
+            width: 280,
+            child: PlaceFeatureTags(
+              features: [
+                'Accessible entrance',
+                'Accessible parking',
+                'Accessible restroom',
+                'Elevator',
+              ],
+            ),
+          ),
+          size: const Size(320, 568),
+          textScale: 2,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
@@ -647,10 +736,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Parking'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add where to find it'));
+      await tester.tap(find.text('Help confirm it'));
       await tester.pumpAndSettle();
       expect(harness.added, ['Parking']);
-      expect(find.text('Add where to find it'), findsNothing);
+      expect(find.text('Help confirm it'), findsNothing);
     });
   });
 
