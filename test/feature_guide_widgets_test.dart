@@ -50,6 +50,7 @@ class Harness {
   final added = <String>[];
   final wentTo = <FeatureGuide>[];
   final opened = <bool>[];
+  final missing = <List<String>>[];
   var directions = 0;
 
   Widget panel({
@@ -58,6 +59,7 @@ class Harness {
     bool isGuest = false,
     required Future<List<FeatureGuide>> Function(String) load,
     Future<List<CommunityReport>> Function(String)? reports,
+    Future<List<GuideFeature>> Function()? allFeatures,
   }) => PlaceGuidePanel(
     locationId: locationId,
     features: features,
@@ -70,8 +72,18 @@ class Harness {
     onGoToSpot: wentTo.add,
     onDirections: () => directions++,
     onOpenChanged: opened.add,
+    loadAllFeatures: allFeatures,
+    onAddMissing: missing.add,
   );
 }
+
+Future<List<GuideFeature>> Function() features(List<String> names) =>
+    () async => [
+      for (final (index, name) in names.indexed)
+        GuideFeature(id: 'f$index', name: name),
+    ];
+
+final addMissingIcon = find.byKey(const ValueKey('guide-icon-add-missing'));
 
 Widget app(
   Widget child, {
@@ -590,6 +602,152 @@ void main() {
       await tester.tap(icon('Elevator'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('adding a missing feature', () {
+    testWidgets('offers a + icon for features the place does not list', (
+      tester,
+    ) async {
+      final harness = Harness();
+      await tester.pumpWidget(
+        app(
+          harness.panel(
+            load: returns(const []),
+            allFeatures: features(['Elevator', 'Parking', 'Wheelchair ramp']),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(addMissingIcon);
+      expect(harness.missing, [
+        ['Wheelchair ramp'],
+      ]);
+    });
+
+    testWidgets('screen readers hear what the + icon does', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        app(
+          Harness().panel(
+            load: returns(const []),
+            allFeatures: features(['Elevator', 'Parking', 'Wheelchair ramp']),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Add a feature this place has'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('no + icon once every feature is listed', (tester) async {
+      await tester.pumpWidget(
+        app(
+          Harness().panel(
+            load: returns(const []),
+            allFeatures: features(['elevator', 'Parking']),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(icon('Elevator'), findsOneWidget);
+      expect(addMissingIcon, findsNothing);
+    });
+
+    testWidgets('an approved guide adds its feature to the row', (
+      tester,
+    ) async {
+      final harness = Harness();
+      await tester.pumpWidget(
+        app(
+          harness.panel(
+            features: const ['Parking'],
+            load: returns([guide(feature: 'Elevator')]),
+            allFeatures: features(['Elevator', 'Parking']),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(icon('Elevator'), findsOneWidget);
+      expect(addMissingIcon, findsNothing);
+      await tester.tap(icon('Elevator'));
+      await tester.pumpAndSettle();
+      expect(find.text('Beside the supermarket'), findsOneWidget);
+    });
+
+    testWidgets('a place with nothing listed still offers the + icon', (
+      tester,
+    ) async {
+      final harness = Harness();
+      await tester.pumpWidget(
+        app(
+          harness.panel(
+            features: const [],
+            load: returns(const []),
+            allFeatures: features(['Elevator', 'Parking']),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('PLACE CARD'), findsOneWidget);
+      await tester.tap(addMissingIcon);
+      expect(harness.missing, [
+        ['Elevator', 'Parking'],
+      ]);
+    });
+
+    testWidgets('no + icon when the feature list cannot load', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          Harness().panel(
+            load: returns(const []),
+            allFeatures: () async =>
+                throw const GuidesApiException('offline'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(icon('Elevator'), findsOneWidget);
+      expect(addMissingIcon, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the + icon fits beside eight icons at 320 px wide', (
+      tester,
+    ) async {
+      const all = [
+        'Accessible entrance',
+        'Accessible parking',
+        'Accessible restroom',
+        'Braille signage',
+        'Elevator',
+        'Tactile paving',
+        'Wheelchair ramp',
+        'Wheelchair seating',
+      ];
+      tester.view.physicalSize = const Size(320, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        app(
+          Harness().panel(
+            features: all,
+            load: returns(const []),
+            allFeatures: features([...all, 'Ramp to stage']),
+          ),
+          size: const Size(320, 844),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(addMissingIcon);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(320));
+      expect(rect.width, greaterThanOrEqualTo(48));
     });
   });
 

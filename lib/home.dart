@@ -957,25 +957,53 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!opened && mounted) _showMessage("Couldn't open Google Maps.");
   }
 
+  /// Every feature NavAble tracks, loaded once; a failed load is retried
+  /// next time.
+  Future<List<GuideFeature>>? _activeFeatures;
+
+  Future<List<GuideFeature>> _loadActiveFeatures() {
+    final load = _activeFeatures ??= GuidesApi.activeFeatures();
+    load.catchError((Object _) {
+      if (identical(_activeFeatures, load)) _activeFeatures = null;
+      return const <GuideFeature>[];
+    });
+    return load;
+  }
+
   /// "Add where to find it": opens the guide form for a feature at a place.
+  /// [onlyFeatures] limits the choice to features the place is missing.
   Future<void> _openAddGuide(
     AccessibleLocation location, {
     String? featureName,
     String? featurePhotoUrl,
     String? detectedLabel,
+    List<String>? onlyFeatures,
   }) async {
     if (widget.isGuest) {
-      _showMessage('Sign in to add where to find it.');
+      _showMessage(
+        onlyFeatures != null
+            ? 'Sign in to add a missing feature.'
+            : 'Sign in to add where to find it.',
+      );
       return;
     }
-    final List<GuideFeature> features;
+    List<GuideFeature> features;
     try {
-      features = await GuidesApi.activeFeatures();
+      features = await _loadActiveFeatures();
     } on GuidesApiException catch (error) {
       if (mounted) _showMessage(error.message);
       return;
     }
     if (!mounted) return;
+    if (onlyFeatures != null) {
+      final wanted = {for (final name in onlyFeatures) featureKey(name)};
+      features = [
+        for (final feature in features)
+          if (wanted.contains(featureKey(feature.name))) feature,
+      ];
+      if (features.isEmpty) return;
+      if (features.length == 1) featureName = features.single.name;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AddGuideScreen(
@@ -1700,6 +1728,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         onGuideOpenChanged: _setGuideOpen,
         onAddGuide: (location, feature) =>
             _openAddGuide(location, featureName: feature),
+        loadAllFeatures: _loadActiveFeatures,
+        onAddMissingFeature: (location, missing) =>
+            _openAddGuide(location, onlyFeatures: missing),
         onGoToGuideSpot: _goToGuideSpot,
         onOpenSaved: _openSavedPlaces,
         onOpenFilters: _openAccessibilityFilters,

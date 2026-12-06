@@ -54,6 +54,8 @@ class _PlanPage extends StatelessWidget {
     required this.onGoToGuideSpot,
     required this.onOpenSaved,
     required this.onOpenFilters,
+    this.loadAllFeatures,
+    this.onAddMissingFeature,
   });
 
   final bool isGuest;
@@ -118,6 +120,13 @@ class _PlanPage extends StatelessWidget {
   final VoidCallback onOpenSaved;
   final VoidCallback onOpenFilters;
 
+  /// Every feature NavAble tracks, for the + icon above a place's card.
+  final Future<List<GuideFeature>> Function()? loadAllFeatures;
+
+  /// The + icon: add a guide for one of the features the place is missing.
+  final void Function(AccessibleLocation location, List<String> missing)?
+  onAddMissingFeature;
+
   /// Word groups for the selected chips (see [matchesAccessibilityFilters]).
   List<List<String>> get _selectedFilterWords => [
     if (avoidStairs) AccessibilityFilterWords.ramps,
@@ -134,11 +143,15 @@ class _PlanPage extends StatelessWidget {
   bool get _guidesShown =>
       selectedPlace?.accessibleLocation?.features.isNotEmpty ?? false;
 
-  /// NavAble places with features get the floating guide icons above their
-  /// card; every other place keeps the plain card.
+  /// NavAble places get the floating guide icons above their card, plus a +
+  /// icon while features are missing; every other place keeps the plain card.
   Widget _placeCardWithGuides(_SelectedPlace place, Widget card) {
     final location = place.accessibleLocation;
-    if (location == null || location.features.isEmpty) return card;
+    final addMissing = onAddMissingFeature;
+    if (location == null ||
+        (location.features.isEmpty && addMissing == null)) {
+      return card;
+    }
     return PlaceGuidePanel(
       key: ValueKey('guides-${location.id}'),
       locationId: location.id,
@@ -152,6 +165,10 @@ class _PlanPage extends StatelessWidget {
       onAddGuide: (feature) => onAddGuide(location, feature),
       onGoToSpot: onGoToGuideSpot,
       onDirections: onOpenInGoogleMaps,
+      loadAllFeatures: loadAllFeatures,
+      onAddMissing: addMissing == null
+          ? null
+          : (missing) => addMissing(location, missing),
     );
   }
 

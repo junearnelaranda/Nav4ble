@@ -84,6 +84,8 @@ class PlaceGuidePanel extends StatefulWidget {
     required this.onDirections,
     this.onOpenChanged,
     this.loadCommunityReports,
+    this.loadAllFeatures,
+    this.onAddMissing,
   });
 
   final String locationId;
@@ -105,6 +107,13 @@ class PlaceGuidePanel extends StatefulWidget {
   /// Whether a feature's guide is showing in place of the place card.
   final ValueChanged<bool>? onOpenChanged;
 
+  /// Every feature NavAble tracks. With [onAddMissing], a + icon follows the
+  /// row while the place lacks some of them.
+  final Future<List<GuideFeature>> Function()? loadAllFeatures;
+
+  /// Called with the features the place has no icon for, in order.
+  final ValueChanged<List<String>>? onAddMissing;
+
   @override
   State<PlaceGuidePanel> createState() => _PlaceGuidePanelState();
 }
@@ -118,11 +127,15 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
   List<CommunityReport> _reports = const [];
   int _reportsRequest = 0;
 
+  /// Null until loaded, and after a failed load: no + icon then.
+  List<String>? _allFeatures;
+
   @override
   void initState() {
     super.initState();
     _load();
     _loadReports();
+    _loadAllFeatures();
     _reportClosedAfterFrame();
   }
 
@@ -173,6 +186,39 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
     }
   }
 
+  Future<void> _loadAllFeatures() async {
+    final load = widget.loadAllFeatures;
+    if (load == null || widget.onAddMissing == null) return;
+    try {
+      final features = await load();
+      if (!mounted) return;
+      setState(() => _allFeatures = [for (final f in features) f.name]);
+    } on Exception {
+      // Adding a missing feature is extra: the row works without it.
+    }
+  }
+
+  /// The place's listed features, then any others an admin approved a
+  /// guide for.
+  List<String> get _shownFeatures {
+    final shown = [...widget.features];
+    final keys = {for (final feature in shown) featureKey(feature)};
+    for (final guides in (_guides ?? const {}).values) {
+      final name = guides.first.featureName;
+      if (keys.add(featureKey(name))) shown.add(name);
+    }
+    return shown;
+  }
+
+  /// Features the place has no icon for; empty until all features load.
+  List<String> _missingFrom(List<String> shown) {
+    final keys = {for (final feature in shown) featureKey(feature)};
+    return [
+      for (final feature in _allFeatures ?? const <String>[])
+        if (!keys.contains(featureKey(feature))) feature,
+    ];
+  }
+
   List<FeatureGuide> _guidesFor(String feature) =>
       _guides?[featureKey(feature)] ?? const [];
 
@@ -209,24 +255,30 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
   @override
   Widget build(BuildContext context) {
     final open = _openFeature;
+    final shown = _shownFeatures;
+    final missing = _missingFrom(shown);
+    final onAddMissing = widget.onAddMissing;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_guides != null && widget.features.isNotEmpty)
+        if (_guides != null && (shown.isNotEmpty || missing.isNotEmpty))
           _FeatureIconRow(
-            features: widget.features,
+            features: shown,
             hasGuide: (feature) => _guidesFor(feature).isNotEmpty,
             hasPhotos: (feature) => _photosFor(feature).isNotEmpty,
             selected: open,
             onTap: _toggle,
+            onAddMissing: missing.isEmpty || onAddMissing == null
+                ? null
+                : () => onAddMissing(missing),
           ),
         if (open == null)
           _ConfirmedFeatures(
             confirmed: _guides == null
                 ? null
                 : {
-                    for (final feature in widget.features)
+                    for (final feature in shown)
                       if (_guidesFor(feature).isNotEmpty ||
                           _photosFor(feature).isNotEmpty)
                         featureKey(feature),
@@ -446,6 +498,7 @@ class _FeatureIconRow extends StatefulWidget {
     required this.hasPhotos,
     required this.selected,
     required this.onTap,
+    this.onAddMissing,
   });
 
   final List<String> features;
@@ -453,6 +506,9 @@ class _FeatureIconRow extends StatefulWidget {
   final bool Function(String feature) hasPhotos;
   final String? selected;
   final ValueChanged<String> onTap;
+
+  /// Shows a + icon after the features when set.
+  final VoidCallback? onAddMissing;
 
   @override
   State<_FeatureIconRow> createState() => _FeatureIconRowState();
@@ -486,6 +542,21 @@ class _FeatureIconRowState extends State<_FeatureIconRow>
 
   @override
   Widget build(BuildContext context) {
+    Widget floating(int index, Widget child) => AnimatedBuilder(
+      animation: _float,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(
+          0,
+          _float.isAnimating
+              ? -_lift *
+                    (0.5 + 0.5 * math.sin(2 * math.pi * _float.value + index))
+              : 0,
+        ),
+        child: child,
+      ),
+      child: child,
+    );
+    final onAddMissing = widget.onAddMissing;
     // Wraps onto a second line, so no icon is ever cut off at the edge.
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, _lift + 2, 2, 8),
@@ -494,29 +565,20 @@ class _FeatureIconRowState extends State<_FeatureIconRow>
         runSpacing: 8 + _lift,
         children: [
           for (final (index, feature) in widget.features.indexed)
-            AnimatedBuilder(
-              animation: _float,
-              builder: (context, child) => Transform.translate(
-                offset: Offset(
-                  0,
-                  _float.isAnimating
-                      ? -_lift *
-                            (0.5 +
-                                0.5 *
-                                    math.sin(
-                                      2 * math.pi * _float.value + index,
-                                    ))
-                      : 0,
-                ),
-                child: child,
-              ),
-              child: _FeatureIcon(
+            floating(
+              index,
+              _FeatureIcon(
                 feature: feature,
                 hasGuide: widget.hasGuide(feature),
                 hasPhotos: widget.hasPhotos(feature),
                 selected: widget.selected == feature,
                 onTap: () => widget.onTap(feature),
               ),
+            ),
+          if (onAddMissing != null)
+            floating(
+              widget.features.length,
+              _AddMissingIcon(onTap: onAddMissing),
             ),
         ],
       ),
@@ -592,6 +654,53 @@ class _FeatureIcon extends StatelessWidget {
                 ),
                 child: Center(
                   child: Icon(iconForFeature(feature), color: iconColor),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "+": suggest a feature the place has that NavAble does not list yet.
+class _AddMissingIcon extends StatelessWidget {
+  const _AddMissingIcon({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      onTap: onTap,
+      label: 'Add a feature this place has',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: 'Add a missing feature',
+        child: SizedBox.square(
+          key: const ValueKey('guide-icon-add-missing'),
+          dimension: _FeatureIcon._size,
+          child: Material(
+            color: Colors.white,
+            shape: const CircleBorder(),
+            elevation: 5,
+            shadowColor: Colors.black54,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: CustomPaint(
+                painter: const _IconRingPainter(
+                  color: NavAblePalette.greenDark,
+                  dashed: false,
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.add_rounded,
+                    color: NavAblePalette.greenDark,
+                    size: 30,
+                  ),
                 ),
               ),
             ),
