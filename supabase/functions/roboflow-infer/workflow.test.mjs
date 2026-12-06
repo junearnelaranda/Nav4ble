@@ -24,20 +24,38 @@ test("a ramp scoring under 40% is still suggested", () => {
 
 test("each feature uses its own cutoff", () => {
   const kept = filterDetections(rampPhoto);
-  // The elevator guess (27%) is under the elevator cutoff (39%).
-  assert.deepEqual(kept.map((d) => d.class), ["ramp"]);
+  // The elevator guess (27%) is under the elevator cutoff (39%), and the
+  // 28% ramp under the ramp cutoff (30%).
+  assert.deepEqual(kept.map((d) => [d.class, d.confidence]), [
+    ["ramp", 0.4026],
+    ["ramp", 0.3794],
+  ]);
 });
 
-test("only the best guess per feature is kept, best first", () => {
+test("every box above its cutoff is kept, best first", () => {
+  // Two elevators side by side, as in a mall lobby photo.
   const kept = filterDetections([
-    { class: "tactile", confidence: 0.35 },
-    { class: "ramp", confidence: 0.5 },
-    { class: "ramp", confidence: 0.45 },
-    { class: "tactile", confidence: 0.6 },
+    { class: "elevator", confidence: 0.45, x: 150, y: 120, width: 60, height: 110 },
+    { class: "ramp", confidence: 0.35, x: 400, y: 300, width: 80, height: 40 },
+    { class: "elevator", confidence: 0.52, x: 330, y: 120, width: 60, height: 110 },
   ]);
   assert.deepEqual(kept.map((d) => [d.class, d.confidence]), [
-    ["tactile", 0.6],
+    ["elevator", 0.52],
+    ["elevator", 0.45],
+    ["ramp", 0.35],
+  ]);
+});
+
+test("boxes of one feature that mostly overlap count once", () => {
+  const kept = filterDetections([
+    { class: "ramp", confidence: 0.4, x: 100, y: 100, width: 80, height: 40 },
+    { class: "ramp", confidence: 0.5, x: 104, y: 102, width: 78, height: 40 },
+    // Another feature in the same spot is kept.
+    { class: "tactile", confidence: 0.4, x: 100, y: 100, width: 80, height: 40 },
+  ]);
+  assert.deepEqual(kept.map((d) => [d.class, d.confidence]), [
     ["ramp", 0.5],
+    ["tactile", 0.4],
   ]);
 });
 
@@ -75,5 +93,6 @@ test("parsed workflow responses are filtered", () => {
     outputs: [{ predictions: { image: { width: 1024, height: 768 }, predictions: rampPhoto } }],
   });
   assert.deepEqual(result.image, { width: 1024, height: 768 });
-  assert.deepEqual(result.detections.map((d) => d.class), ["ramp"]);
+  // Without boxes, overlap can't be told, so both strong ramps stay.
+  assert.deepEqual(result.detections.map((d) => d.class), ["ramp", "ramp"]);
 });

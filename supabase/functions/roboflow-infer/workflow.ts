@@ -37,26 +37,56 @@ export function workflowInputs(imageBase64: string) {
   };
 }
 
-// Keeps detections at or above their feature's cutoff, one per feature
-// (the most confident), best first.
+// Boxes of one feature overlapping more than this are the same thing seen
+// twice; the phone scan merges at the same point.
+const SAME_OBJECT_OVERLAP = 0.45;
+
+type Box = { left: number; top: number; right: number; bottom: number };
+
+// A detection's box (Roboflow gives its center and size), or null.
+function boxOf(detection: Record<string, unknown>): Box | null {
+  const { x, y, width, height } = detection;
+  if (![x, y, width, height].every((v) => typeof v === "number" && Number.isFinite(v))) {
+    return null;
+  }
+  const [cx, cy, w, h] = [x, y, width, height] as number[];
+  return { left: cx - w / 2, top: cy - h / 2, right: cx + w / 2, bottom: cy + h / 2 };
+}
+
+function overlap(a: Box, b: Box): number {
+  const width = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+  const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const shared = width * height;
+  const area = (box: Box) => (box.right - box.left) * (box.bottom - box.top);
+  const union = area(a) + area(b) - shared;
+  return union > 0 ? shared / union : 0;
+}
+
+// Keeps every detection at or above its feature's cutoff, best first, so
+// two elevators in one photo both get a box. Boxes of one feature that
+// mostly overlap count once (the most confident).
 export function filterDetections(
   detections: Record<string, unknown>[],
 ): Record<string, unknown>[] {
-  const best = new Map<string, Record<string, unknown>>();
-  for (const detection of detections) {
+  const strong = detections.filter((detection) => {
     const label = detection.class;
     const confidence = detection.confidence;
-    if (typeof label !== "string" || !label) continue;
-    if (typeof confidence !== "number" || !Number.isFinite(confidence)) continue;
-    if (confidence < (CLASS_CUTOFFS[label] ?? DEFAULT_CUTOFF)) continue;
-    const current = best.get(label);
-    if (!current || confidence > (current.confidence as number)) {
-      best.set(label, detection);
-    }
+    if (typeof label !== "string" || !label) return false;
+    if (typeof confidence !== "number" || !Number.isFinite(confidence)) return false;
+    return confidence >= (CLASS_CUTOFFS[label] ?? DEFAULT_CUTOFF);
+  }).sort((a, b) => (b.confidence as number) - (a.confidence as number));
+
+  const kept: Record<string, unknown>[] = [];
+  for (const detection of strong) {
+    const box = boxOf(detection);
+    const seen = box !== null && kept.some((other) => {
+      if (other.class !== detection.class) return false;
+      const otherBox = boxOf(other);
+      return otherBox !== null && overlap(box, otherBox) > SAME_OBJECT_OVERLAP;
+    });
+    if (!seen) kept.push(detection);
   }
-  return [...best.values()].sort((a, b) =>
-    (b.confidence as number) - (a.confidence as number)
-  );
+  return kept;
 }
 
 export class WorkflowError extends Error {
