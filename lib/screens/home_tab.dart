@@ -142,6 +142,7 @@ class _PlanPage extends StatelessWidget {
       isGuest: isGuest,
       placeCard: card,
       loadGuides: GuidesApi.forLocation,
+      loadCommunityReports: communityReportsFor,
       onSpotChanged: onGuideSpotChanged,
       onOpenChanged: onGuideOpenChanged,
       onAddGuide: (feature) => onAddGuide(location, feature),
@@ -436,8 +437,9 @@ class _PlanPage extends StatelessWidget {
                         },
                         onCommunityPhotos: switch (place.accessibleLocation) {
                           null => null,
-                          final location => () =>
-                              onShowCommunityPhotos(location),
+                          final location => () => onShowCommunityPhotos(
+                            location,
+                          ),
                         },
                         communityReports: switch (place.accessibleLocation) {
                           null => null,

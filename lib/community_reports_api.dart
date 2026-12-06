@@ -64,6 +64,45 @@ class CommunityReport {
   }
 }
 
+/// The kind of feature a name means, such as "ramp" for "Wheelchair ramp"
+/// or "Accessible ramp"; null when it names none.
+String? _featureKind(String name) {
+  const kinds = [
+    (words: ['ramp'], kind: 'ramp'),
+    (words: ['elevator', 'lift'], kind: 'elevator'),
+    (words: ['restroom', 'toilet', 'comfort room'], kind: 'restroom'),
+    (words: ['entrance', 'door'], kind: 'entrance'),
+    (words: ['tactile'], kind: 'tactile'),
+    (words: ['parking'], kind: 'parking'),
+    (words: ['seat'], kind: 'seat'),
+  ];
+  final label = name.toLowerCase();
+  for (final group in kinds) {
+    if (group.words.any(label.contains)) return group.kind;
+  }
+  return null;
+}
+
+/// Whether a verified [report] shows [feature]: its category names the same
+/// kind ("Accessible ramp" for "Wheelchair ramp"). Problem reports, such as
+/// "Broken ramp", never count: they show what is missing, not where it is.
+bool reportShowsFeature(CommunityReport report, String feature) {
+  final category = report.category.toLowerCase();
+  const problems = ['broken', 'blocked', 'construction', 'issue'];
+  if (problems.any(category.contains)) return false;
+  final kind = _featureKind(category);
+  return kind != null && kind == _featureKind(feature);
+}
+
+/// The [reports] that show [feature], in their order.
+List<CommunityReport> photosForFeature(
+  List<CommunityReport> reports,
+  String feature,
+) => [
+  for (final report in reports)
+    if (reportShowsFeature(report, feature)) report,
+];
+
 /// Loads each place's reports once and keeps the result, failures too, so
 /// rebuilding the place card never repeats a request.
 class CommunityReportsCache {

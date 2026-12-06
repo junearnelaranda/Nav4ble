@@ -17,6 +17,7 @@ class ExplorePage extends StatefulWidget {
     required this.onAddGuide,
     required this.onGoToGuideSpot,
     this.loadGuides = GuidesApi.forLocation,
+    this.loadCommunityReports,
   });
 
   final bool isGuest;
@@ -25,6 +26,10 @@ class ExplorePage extends StatefulWidget {
 
   /// Loads a place's approved route guides for Place Details.
   final Future<List<FeatureGuide>> Function(String locationId) loadGuides;
+
+  /// Loads a place's verified reports, shown in the matching feature guides.
+  final Future<List<CommunityReport>> Function(String locationId)?
+  loadCommunityReports;
   final TextEditingController searchController;
   final List<AccessibleLocation> locations;
   final bool locationsLoading;
@@ -351,6 +356,7 @@ class _ExplorePageState extends State<ExplorePage> {
           onAddGuide: widget.onAddGuide,
           onGoToGuideSpot: widget.onGoToGuideSpot,
           loadGuides: widget.loadGuides,
+          loadCommunityReports: widget.loadCommunityReports,
         );
     final items = <Widget>[
       if (wide) ...[
@@ -1025,6 +1031,7 @@ class _ExplorePlaceCard extends StatelessWidget {
     required this.onAddGuide,
     required this.onGoToGuideSpot,
     required this.loadGuides,
+    this.loadCommunityReports,
     this.unconfirmed = false,
   });
 
@@ -1032,6 +1039,8 @@ class _ExplorePlaceCard extends StatelessWidget {
   final void Function(AccessibleLocation location, String feature) onAddGuide;
   final ValueChanged<FeatureGuide> onGoToGuideSpot;
   final Future<List<FeatureGuide>> Function(String locationId) loadGuides;
+  final Future<List<CommunityReport>> Function(String locationId)?
+  loadCommunityReports;
   final AccessibleLocation place;
   final double? distanceKm;
 
@@ -1065,6 +1074,7 @@ class _ExplorePlaceCard extends StatelessWidget {
               onAddGuide: onAddGuide,
               onGoToGuideSpot: onGoToGuideSpot,
               loadGuides: loadGuides,
+              loadCommunityReports: loadCommunityReports,
             ),
           ),
         ),
@@ -1196,6 +1206,7 @@ class _ExplorePlaceDetails extends StatelessWidget {
     required this.onAddGuide,
     required this.onGoToGuideSpot,
     required this.loadGuides,
+    this.loadCommunityReports,
   });
 
   final AccessibleLocation place;
@@ -1205,6 +1216,8 @@ class _ExplorePlaceDetails extends StatelessWidget {
   final void Function(AccessibleLocation location, String feature) onAddGuide;
   final ValueChanged<FeatureGuide> onGoToGuideSpot;
   final Future<List<FeatureGuide>> Function(String locationId) loadGuides;
+  final Future<List<CommunityReport>> Function(String locationId)?
+  loadCommunityReports;
 
   @override
   Widget build(BuildContext context) {
@@ -1323,6 +1336,7 @@ class _ExplorePlaceDetails extends StatelessWidget {
             features: place.features,
             isGuest: isGuest,
             loadGuides: loadGuides,
+            loadCommunityReports: loadCommunityReports,
             onAddGuide: (feature) => onAddGuide(place, feature),
             onGoToSpot: onGoToGuideSpot,
             onDirections: () => GoogleMapsLauncher.openDirections(

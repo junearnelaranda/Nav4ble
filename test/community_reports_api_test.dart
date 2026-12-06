@@ -101,6 +101,64 @@ void main() {
     });
   });
 
+  group('reportShowsFeature', () {
+    CommunityReport report(String category) => CommunityReport(
+      id: 'r1',
+      date: null,
+      category: category,
+      comment: 'Main door',
+      contributor: 'June A.',
+      photos: const [],
+    );
+
+    test('matches the same kind of feature under another name', () {
+      expect(
+        reportShowsFeature(report('Accessible ramp'), 'Wheelchair ramp'),
+        isTrue,
+      );
+      expect(reportShowsFeature(report('Elevator access'), 'Elevator'), isTrue);
+      expect(
+        reportShowsFeature(report('Accessible toilet'), 'Accessible restroom'),
+        isTrue,
+      );
+      expect(
+        reportShowsFeature(report('Step-free entrance'), 'Accessible entrance'),
+        isTrue,
+      );
+      expect(
+        reportShowsFeature(report('Wheelchair parking'), 'PWD parking'),
+        isTrue,
+      );
+    });
+
+    test('never matches another feature', () {
+      expect(
+        reportShowsFeature(report('Accessible ramp'), 'Elevator'),
+        isFalse,
+      );
+      expect(
+        reportShowsFeature(report('Tactile paving'), 'Wheelchair ramp'),
+        isFalse,
+      );
+    });
+
+    test('problem reports and unknown categories never count', () {
+      expect(
+        reportShowsFeature(report('Broken ramp'), 'Wheelchair ramp'),
+        isFalse,
+      );
+      expect(
+        reportShowsFeature(report('Broken elevator'), 'Elevator'),
+        isFalse,
+      );
+      expect(
+        reportShowsFeature(report('Blocked entrance'), 'Accessible entrance'),
+        isFalse,
+      );
+      expect(reportShowsFeature(report('Others'), 'Wheelchair ramp'), isFalse);
+    });
+  });
+
   test('parseReportDescription splits app descriptions', () {
     final parts = parseReportDescription('[Ramp] Main door: no steps');
     expect(parts.category, 'Ramp');

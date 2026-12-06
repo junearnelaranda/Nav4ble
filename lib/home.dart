@@ -1696,6 +1696,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         onAddGuide: (location, feature) =>
             _openAddGuide(location, featureName: feature),
         onGoToGuideSpot: _goToGuideSpot,
+        loadCommunityReports: _communityReports.get,
       ),
       if (!widget.isGuest) ...[
         ReportsPage(

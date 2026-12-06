@@ -20,7 +20,8 @@ Future<void> showCommunityPhotosSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
     ),
-    builder: (context) => CommunityPhotosSheet(placeName: placeName, load: load),
+    builder: (context) =>
+        CommunityPhotosSheet(placeName: placeName, load: load),
   );
 }
 
@@ -139,7 +140,7 @@ class _CommunityPhotosSheetState extends State<CommunityPhotosSheet> {
             )
           else
             for (final report in reports)
-              _ReportCard(report: report, placeName: widget.placeName),
+              CommunityReportCard(report: report, placeName: widget.placeName),
         ],
       ),
     );
@@ -161,8 +162,13 @@ String _initials(String name) {
   return letters.isEmpty ? '?' : letters;
 }
 
-class _ReportCard extends StatelessWidget {
-  const _ReportCard({required this.report, required this.placeName});
+/// One verified report: who, when, its photos and comment.
+class CommunityReportCard extends StatelessWidget {
+  const CommunityReportCard({
+    super.key,
+    required this.report,
+    required this.placeName,
+  });
 
   final CommunityReport report;
   final String placeName;

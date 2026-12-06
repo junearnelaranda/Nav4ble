@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:navable/community_reports_api.dart';
 import 'package:navable/guides_api.dart';
+import 'package:navable/locations_api.dart';
 import 'package:navable/widgets/feature_guide_widgets.dart';
 
 FeatureGuide guide({
@@ -25,6 +27,21 @@ FeatureGuide guide({
   nearbyPhotoUrl: 'https://example.com/nearby.jpg',
 );
 
+CommunityReport verifiedPhoto({
+  String id = 'r1',
+  String category = 'Elevator access',
+  String comment = 'Lift lobby: beside the escalator',
+}) => CommunityReport(
+  id: id,
+  date: DateTime(2026, 12, 6),
+  category: category,
+  comment: comment,
+  contributor: 'June A.',
+  photos: const [
+    PlacePhoto(url: 'https://example.com/report.jpg', contributor: 'June A.'),
+  ],
+);
+
 Finder icon(String feature) =>
     find.byKey(ValueKey('guide-icon-${featureKey(feature)}'));
 
@@ -40,12 +57,14 @@ class Harness {
     List<String> features = const ['Elevator', 'Parking'],
     bool isGuest = false,
     required Future<List<FeatureGuide>> Function(String) load,
+    Future<List<CommunityReport>> Function(String)? reports,
   }) => PlaceGuidePanel(
     locationId: locationId,
     features: features,
     isGuest: isGuest,
     placeCard: const Text('PLACE CARD'),
     loadGuides: load,
+    loadCommunityReports: reports,
     onSpotChanged: spots.add,
     onAddGuide: added.add,
     onGoToSpot: wentTo.add,
@@ -433,6 +452,145 @@ void main() {
     await tester.tap(icon('Elevator'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  group('verified photos from visitors', () {
+    Future<List<CommunityReport>> Function(String) photos(
+      List<CommunityReport> list,
+    ) =>
+        (_) async => list;
+
+    testWidgets('a feature without a guide shows matching photos', (
+      tester,
+    ) async {
+      final harness = Harness();
+      await tester.pumpWidget(
+        app(
+          harness.panel(
+            load: returns(const []),
+            reports: photos([
+              verifiedPhoto(),
+              verifiedPhoto(
+                id: 'r2',
+                category: 'Wheelchair parking',
+                comment: 'Basement parking',
+              ),
+            ]),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(icon('Elevator'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lift lobby: beside the escalator'), findsOneWidget);
+      expect(find.text('Basement parking'), findsNothing);
+      expect(find.textContaining('June A.'), findsOneWidget);
+      expect(
+        find.text('Nobody has shared where this feature is yet.'),
+        findsNothing,
+      );
+      await tester.tap(find.text('Add where to find it'));
+      expect(harness.added, ['Elevator']);
+    });
+
+    testWidgets('icons with photos read as having help', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        app(
+          Harness().panel(
+            load: returns(const []),
+            reports: photos([verifiedPhoto()]),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Elevator, verified photos'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Parking, no guide yet'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a guide links to the photos under it', (tester) async {
+      await tester.pumpWidget(
+        app(
+          Harness().panel(
+            load: returns([guide()]),
+            reports: photos([verifiedPhoto()]),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(icon('Elevator'));
+      await tester.pumpAndSettle();
+      expect(find.text('Beside the supermarket'), findsOneWidget);
+      expect(find.text('Lift lobby: beside the escalator'), findsNothing);
+      await tester.tap(find.text('1 verified photo from visitors'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lift lobby: beside the escalator'), findsOneWidget);
+    });
+
+    testWidgets('photos that fail to load leave guides as they were', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          Harness().panel(
+            load: returns(const []),
+            reports: (_) async =>
+                throw const CommunityReportsApiException('offline'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(icon('Elevator'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Nobody has shared where this feature is yet.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the place list shows photos for a feature', (tester) async {
+      await tester.pumpWidget(
+        app(
+          PlaceGuideList(
+            locationId: 'place-a',
+            features: const ['Elevator', 'Parking'],
+            isGuest: false,
+            loadGuides: returns(const []),
+            loadCommunityReports: photos([verifiedPhoto()]),
+            onAddGuide: (_) {},
+            onGoToSpot: (_) {},
+            onDirections: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Verified photos from visitors'), findsOneWidget);
+      await tester.tap(find.text('Elevator'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lift lobby: beside the escalator'), findsOneWidget);
+    });
+
+    testWidgets('photos fit a narrow phone with large text', (tester) async {
+      await tester.pumpWidget(
+        app(
+          Harness().panel(
+            load: returns(const []),
+            reports: photos([verifiedPhoto(), verifiedPhoto(id: 'r2')]),
+          ),
+          size: const Size(320, 568),
+          textScale: 2,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(icon('Elevator'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('PlaceGuideList', () {

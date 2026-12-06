@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../community_reports_api.dart';
 import '../guides_api.dart';
 import '../navable_design.dart';
+import 'community_photos_sheet.dart';
 
 /// The icon for an accessibility feature, matching the Home filter chips.
 IconData iconForFeature(String name) {
@@ -81,6 +83,7 @@ class PlaceGuidePanel extends StatefulWidget {
     required this.onGoToSpot,
     required this.onDirections,
     this.onOpenChanged,
+    this.loadCommunityReports,
   });
 
   final String locationId;
@@ -88,6 +91,10 @@ class PlaceGuidePanel extends StatefulWidget {
   final bool isGuest;
   final Widget placeCard;
   final Future<List<FeatureGuide>> Function(String locationId) loadGuides;
+
+  /// The place's verified reports; those about a feature show in its guide.
+  final Future<List<CommunityReport>> Function(String locationId)?
+  loadCommunityReports;
 
   /// The spot to show on the map; null when there is none.
   final ValueChanged<GuideSpot?> onSpotChanged;
@@ -108,11 +115,14 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
   Map<String, List<FeatureGuide>>? _guides;
   String? _openFeature;
   int _request = 0;
+  List<CommunityReport> _reports = const [];
+  int _reportsRequest = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadReports();
     _reportClosedAfterFrame();
   }
 
@@ -133,7 +143,9 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
     final hadGuideOpen = _openFeature != null;
     _guides = null;
     _openFeature = null;
+    _reports = const [];
     _load();
+    _loadReports();
     if (hadGuideOpen) _reportClosedAfterFrame();
   }
 
@@ -148,8 +160,24 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
     }
   }
 
+  Future<void> _loadReports() async {
+    final load = widget.loadCommunityReports;
+    if (load == null) return;
+    final request = ++_reportsRequest;
+    try {
+      final reports = await load(widget.locationId);
+      if (!mounted || request != _reportsRequest) return;
+      setState(() => _reports = reports);
+    } on Exception {
+      // Visitors' photos are extra: guides work the same without them.
+    }
+  }
+
   List<FeatureGuide> _guidesFor(String feature) =>
       _guides?[featureKey(feature)] ?? const [];
+
+  List<CommunityReport> _photosFor(String feature) =>
+      photosForFeature(_reports, feature);
 
   void _showSpot(FeatureGuide? guide) {
     widget.onSpotChanged(
@@ -189,6 +217,7 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
           _FeatureIconRow(
             features: widget.features,
             hasGuide: (feature) => _guidesFor(feature).isNotEmpty,
+            hasPhotos: (feature) => _photosFor(feature).isNotEmpty,
             selected: open,
             onTap: _toggle,
           ),
@@ -198,6 +227,7 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
           FeatureGuideEmptyView(
             featureName: open,
             isGuest: widget.isGuest,
+            communityReports: _photosFor(open),
             onAdd: () => widget.onAddGuide(open),
             onClose: _close,
           )
@@ -206,6 +236,7 @@ class _PlaceGuidePanelState extends State<PlaceGuidePanel> {
             key: ValueKey(open),
             featureName: open,
             guides: _guidesFor(open),
+            communityReports: _photosFor(open),
             isGuest: widget.isGuest,
             onGuideShown: _showSpot,
             onGoToSpot: widget.onGoToSpot,
@@ -222,12 +253,14 @@ class _FeatureIconRow extends StatefulWidget {
   const _FeatureIconRow({
     required this.features,
     required this.hasGuide,
+    required this.hasPhotos,
     required this.selected,
     required this.onTap,
   });
 
   final List<String> features;
   final bool Function(String feature) hasGuide;
+  final bool Function(String feature) hasPhotos;
   final String? selected;
   final ValueChanged<String> onTap;
 
@@ -290,6 +323,7 @@ class _FeatureIconRowState extends State<_FeatureIconRow>
               child: _FeatureIcon(
                 feature: feature,
                 hasGuide: widget.hasGuide(feature),
+                hasPhotos: widget.hasPhotos(feature),
                 selected: widget.selected == feature,
                 onTap: () => widget.onTap(feature),
               ),
@@ -304,6 +338,7 @@ class _FeatureIcon extends StatelessWidget {
   const _FeatureIcon({
     required this.feature,
     required this.hasGuide,
+    required this.hasPhotos,
     required this.selected,
     required this.onTap,
   });
@@ -312,17 +347,21 @@ class _FeatureIcon extends StatelessWidget {
 
   final String feature;
   final bool hasGuide;
+
+  /// Verified photos from visitors show this feature.
+  final bool hasPhotos;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final hasHelp = hasGuide || hasPhotos;
     final Color fill;
     final Color iconColor;
     if (selected) {
       fill = NavAblePalette.greenDark;
       iconColor = Colors.white;
-    } else if (hasGuide) {
+    } else if (hasHelp) {
       fill = Colors.white;
       iconColor = NavAblePalette.greenDark;
     } else {
@@ -333,7 +372,11 @@ class _FeatureIcon extends StatelessWidget {
       button: true,
       selected: selected,
       onTap: onTap,
-      label: hasGuide ? '$feature, where to find it' : '$feature, no guide yet',
+      label: hasGuide
+          ? '$feature, where to find it'
+          : hasPhotos
+          ? '$feature, verified photos'
+          : '$feature, no guide yet',
       excludeSemantics: true,
       child: Tooltip(
         message: feature,
@@ -352,10 +395,10 @@ class _FeatureIcon extends StatelessWidget {
                 painter: _IconRingPainter(
                   color: selected
                       ? Colors.white
-                      : hasGuide
+                      : hasHelp
                       ? NavAblePalette.green
                       : const Color(0xFF7D8B97),
-                  dashed: !hasGuide && !selected,
+                  dashed: !hasHelp && !selected,
                 ),
                 child: Center(
                   child: Icon(iconForFeature(feature), color: iconColor),
@@ -369,7 +412,8 @@ class _FeatureIcon extends StatelessWidget {
   }
 }
 
-/// The ring around a feature icon: solid with a guide, dashed without one.
+/// The ring around a feature icon: solid with a guide or verified photos,
+/// dashed without either.
 class _IconRingPainter extends CustomPainter {
   const _IconRingPainter({required this.color, required this.dashed});
 
@@ -412,6 +456,7 @@ class PlaceGuideList extends StatefulWidget {
     required this.onAddGuide,
     required this.onGoToSpot,
     required this.onDirections,
+    this.loadCommunityReports,
   });
 
   final String locationId;
@@ -422,17 +467,34 @@ class PlaceGuideList extends StatefulWidget {
   final ValueChanged<FeatureGuide> onGoToSpot;
   final VoidCallback onDirections;
 
+  /// The place's verified reports; those about a feature show in its guide.
+  final Future<List<CommunityReport>> Function(String locationId)?
+  loadCommunityReports;
+
   @override
   State<PlaceGuideList> createState() => _PlaceGuideListState();
 }
 
 class _PlaceGuideListState extends State<PlaceGuideList> {
   Map<String, List<FeatureGuide>>? _guides;
+  List<CommunityReport> _reports = const [];
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadReports();
+  }
+
+  Future<void> _loadReports() async {
+    final load = widget.loadCommunityReports;
+    if (load == null) return;
+    try {
+      final reports = await load(widget.locationId);
+      if (mounted) setState(() => _reports = reports);
+    } on Exception {
+      // Visitors' photos are extra: guides work the same without them.
+    }
   }
 
   Future<void> _load() async {
@@ -445,6 +507,7 @@ class _PlaceGuideListState extends State<PlaceGuideList> {
   }
 
   void _open(String feature, List<FeatureGuide> guides) {
+    final photos = photosForFeature(_reports, feature);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -463,12 +526,14 @@ class _PlaceGuideListState extends State<PlaceGuideList> {
               ? FeatureGuideEmptyView(
                   featureName: feature,
                   isGuest: widget.isGuest,
+                  communityReports: photos,
                   onAdd: add,
                   onClose: close,
                 )
               : FeatureGuideView(
                   featureName: feature,
                   guides: guides,
+                  communityReports: photos,
                   isGuest: widget.isGuest,
                   onGuideShown: (_) {},
                   onGoToSpot: widget.onGoToSpot,
@@ -513,9 +578,11 @@ class _PlaceGuideListState extends State<PlaceGuideList> {
             ),
             title: Text(feature),
             subtitle: Text(
-              (guides[featureKey(feature)] ?? const []).isEmpty
-                  ? 'No guide yet'
-                  : 'See the guide',
+              (guides[featureKey(feature)] ?? const []).isNotEmpty
+                  ? 'See the guide'
+                  : photosForFeature(_reports, feature).isNotEmpty
+                  ? 'Verified photos from visitors'
+                  : 'No guide yet',
             ),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () =>
@@ -613,10 +680,14 @@ class FeatureGuideView extends StatefulWidget {
     required this.onAddAnother,
     required this.isGuest,
     this.onClose,
+    this.communityReports = const [],
   });
 
   final String featureName;
   final List<FeatureGuide> guides;
+
+  /// Verified reports about this feature, shown on request under the guide.
+  final List<CommunityReport> communityReports;
 
   /// Called when the user steps to another spot.
   final ValueChanged<FeatureGuide> onGuideShown;
@@ -632,6 +703,7 @@ class FeatureGuideView extends StatefulWidget {
 
 class _FeatureGuideViewState extends State<FeatureGuideView> {
   int _index = 0;
+  bool _showPhotos = false;
 
   void _step(int by) {
     setState(() => _index += by);
@@ -754,6 +826,27 @@ class _FeatureGuideViewState extends State<FeatureGuideView> {
             onPressed: widget.onAddAnother,
             child: const Text('Add another spot'),
           ),
+        if (widget.communityReports case final reports
+            when reports.isNotEmpty) ...[
+          TextButton.icon(
+            onPressed: () => setState(() => _showPhotos = !_showPhotos),
+            icon: Icon(
+              _showPhotos
+                  ? Icons.expand_less_rounded
+                  : Icons.photo_library_outlined,
+            ),
+            label: Text(
+              '${reports.length} verified '
+              '${reports.length == 1 ? 'photo' : 'photos'} from visitors',
+            ),
+          ),
+          if (_showPhotos)
+            for (final report in reports)
+              CommunityReportCard(
+                report: report,
+                placeName: widget.featureName,
+              ),
+        ],
       ],
     );
   }
@@ -853,6 +946,7 @@ class FeatureGuideEmptyView extends StatelessWidget {
     required this.isGuest,
     required this.onAdd,
     this.onClose,
+    this.communityReports = const [],
   });
 
   final String featureName;
@@ -860,17 +954,31 @@ class FeatureGuideEmptyView extends StatelessWidget {
   final VoidCallback onAdd;
   final VoidCallback? onClose;
 
+  /// Verified reports about this feature: no exact spot, but proof it's here.
+  final List<CommunityReport> communityReports;
+
   @override
   Widget build(BuildContext context) {
+    const note = TextStyle(color: NavAblePalette.text, fontSize: 13);
     return _GuideCard(
       title: featureName,
       closeTooltip: 'Close guide',
       onClose: onClose,
       children: [
-        const Text(
-          'Nobody has shared where this feature is yet.',
-          style: TextStyle(color: NavAblePalette.text, fontSize: 13),
-        ),
+        if (communityReports.isEmpty)
+          const Text(
+            'Nobody has shared where this feature is yet.',
+            style: note,
+          )
+        else ...[
+          const Text(
+            'No exact spot yet, but visitors shared these verified photos.',
+            style: note,
+          ),
+          const SizedBox(height: 10),
+          for (final report in communityReports)
+            CommunityReportCard(report: report, placeName: featureName),
+        ],
         const SizedBox(height: 10),
         if (isGuest)
           const Text(
