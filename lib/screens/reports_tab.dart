@@ -1,5 +1,19 @@
 part of '../home.dart';
 
+/// A place picked on the map that NavAble doesn't have yet. Reporting it
+/// suggests it as a new place, added after an admin approves it.
+class SuggestedPlace {
+  const SuggestedPlace({
+    required this.name,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  final String name;
+  final double latitude;
+  final double longitude;
+}
+
 /// Users either add an accessibility feature (with photos for AI checks)
 /// or report a problem with one. Both reach admins as reports.
 enum ReportKind { feature, issue }
@@ -18,6 +32,7 @@ class ReportsPage extends StatefulWidget {
     required this.onOpenContributions,
     this.initialKind,
     this.initialGooglePlace,
+    this.initialNewPlace,
     this.onAddGuide,
   });
 
@@ -41,6 +56,10 @@ class ReportsPage extends StatefulWidget {
   /// Google place from Explore that isn't a NavAble place yet; prefills the
   /// form and is linked to the suggested place.
   final GooglePlace? initialGooglePlace;
+
+  /// A map place without NavAble data, from the Home card; prefills the
+  /// form so the report suggests it as a new place.
+  final SuggestedPlace? initialNewPlace;
 
   @override
   State<ReportsPage> createState() => _ReportsPageState();
@@ -104,6 +123,12 @@ class _ReportsPageState extends State<ReportsPage> {
             '${place.latitude!.toStringAsFixed(6)}, '
             '${place.longitude!.toStringAsFixed(6)}';
       }
+    }
+    if (widget.initialNewPlace case final place?) {
+      _placeNameController.text = place.name;
+      _locationController.text =
+          '${place.latitude.toStringAsFixed(6)}, '
+          '${place.longitude.toStringAsFixed(6)}';
     }
     if (widget.photoCaptureRequestId > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -537,6 +562,15 @@ class _ReportsPageState extends State<ReportsPage> {
           _ReportMapPlaceholder(
             key: _reportMapKey,
             initialLocation: widget.initialLocation,
+            initialPosition: switch ((
+              widget.initialNewPlace,
+              widget.initialGooglePlace,
+            )) {
+              (final place?, _) => osm.LatLng(place.latitude, place.longitude),
+              (_, GooglePlace(:final latitude?, :final longitude?)) =>
+                osm.LatLng(latitude, longitude),
+              _ => null,
+            },
             locations: widget.locations,
             onLocationSelected: (position) {
               setState(() {
@@ -1232,9 +1266,13 @@ class _ReportMapPlaceholder extends StatefulWidget {
     required this.locations,
     required this.onLocationSelected,
     required this.onAccessibleLocationSelected,
+    this.initialPosition,
   });
 
   final AccessibleLocation? initialLocation;
+
+  /// Where to drop the first pin when the place isn't a NavAble place yet.
+  final osm.LatLng? initialPosition;
   final List<AccessibleLocation> locations;
   final ValueChanged<osm.LatLng> onLocationSelected;
   final ValueChanged<AccessibleLocation> onAccessibleLocationSelected;
@@ -1249,7 +1287,8 @@ class _ReportMapPlaceholderState extends State<_ReportMapPlaceholder> {
   @override
   void initState() {
     super.initState();
-    _selectedPosition = _positionFor(widget.initialLocation);
+    _selectedPosition =
+        _positionFor(widget.initialLocation) ?? widget.initialPosition;
   }
 
   @override

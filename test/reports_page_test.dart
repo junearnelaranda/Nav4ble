@@ -23,6 +23,7 @@ Future<int> pumpReports(
   ReportKind? kind,
   double textScale = 1,
   void Function()? onOpenContributions,
+  SuggestedPlace? newPlace,
 }) async {
   tester.view.physicalSize = Size(width, 1600);
   tester.view.devicePixelRatio = 1;
@@ -47,6 +48,7 @@ Future<int> pumpReports(
             onBackToHome: () {},
             onOpenContributions: onOpenContributions ?? () {},
             initialKind: kind,
+            initialNewPlace: newPlace,
           ),
         ),
       ),
@@ -97,6 +99,24 @@ void main() {
         reason: '$kind form',
       );
     }
+  });
+
+  testWidgets('a place without NavAble data opens prefilled', (tester) async {
+    await pumpReports(
+      tester,
+      width: 390,
+      kind: ReportKind.feature,
+      newPlace: const SuggestedPlace(
+        name: 'Raintree Mall',
+        latitude: 10.3068,
+        longitude: 123.8917,
+      ),
+    );
+    expect(find.widgetWithText(TextField, 'Raintree Mall'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextField, '10.306800, 123.891700'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('PC form has the map on the right', (tester) async {

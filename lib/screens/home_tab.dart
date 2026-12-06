@@ -42,6 +42,7 @@ class _PlanPage extends StatelessWidget {
     required this.onReportBarrier,
     required this.onSubmitAccessiblePhoto,
     required this.onSubmitPlacePhoto,
+    required this.onSuggestPlace,
     required this.onShowReviews,
     required this.communityReportsFor,
     required this.onShowCommunityPhotos,
@@ -97,6 +98,9 @@ class _PlanPage extends StatelessWidget {
   final VoidCallback onReportBarrier;
   final VoidCallback onSubmitAccessiblePhoto;
   final ValueChanged<AccessibleLocation> onSubmitPlacePhoto;
+
+  /// "Add accessibility info" on a place NavAble has no data for yet.
+  final ValueChanged<SuggestedPlace> onSuggestPlace;
   final ValueChanged<AccessibleLocation> onShowReviews;
 
   /// A place's verified community reports (cached), for the card's badge.
@@ -431,6 +435,15 @@ class _PlanPage extends StatelessWidget {
                           null => null,
                           final location => () => onSubmitPlacePhoto(location),
                         },
+                        onSuggestPlace: place.accessibleLocation == null
+                            ? () => onSuggestPlace(
+                                SuggestedPlace(
+                                  name: place.name,
+                                  latitude: place.latitude,
+                                  longitude: place.longitude,
+                                ),
+                              )
+                            : null,
                         onReviews: switch (place.accessibleLocation) {
                           null => null,
                           final location => () => onShowReviews(location),
@@ -879,6 +892,7 @@ class _AutoCollapsePlaceCard extends StatefulWidget {
     required this.onOpenMaps,
     this.onSave,
     this.onAddPhoto,
+    this.onSuggestPlace,
     this.onReviews,
     this.onCommunityPhotos,
     this.communityReports,
@@ -888,6 +902,7 @@ class _AutoCollapsePlaceCard extends StatefulWidget {
   final VoidCallback onOpenMaps;
   final VoidCallback? onSave;
   final VoidCallback? onAddPhoto;
+  final VoidCallback? onSuggestPlace;
   final VoidCallback? onReviews;
   final VoidCallback? onCommunityPhotos;
   final Future<List<CommunityReport>>? communityReports;
@@ -962,6 +977,7 @@ class _AutoCollapsePlaceCardState extends State<_AutoCollapsePlaceCard> {
                     onOpenMaps: widget.onOpenMaps,
                     onSave: widget.onSave,
                     onAddPhoto: widget.onAddPhoto,
+                    onSuggestPlace: widget.onSuggestPlace,
                     onReviews: widget.onReviews,
                     onCommunityPhotos: widget.onCommunityPhotos,
                     communityReports: widget.communityReports,
@@ -986,6 +1002,7 @@ class _PlaceDetailsCard extends StatefulWidget {
     required this.onOpenMaps,
     this.onSave,
     this.onAddPhoto,
+    this.onSuggestPlace,
     this.onReviews,
     this.onCommunityPhotos,
     this.communityReports,
@@ -995,6 +1012,7 @@ class _PlaceDetailsCard extends StatefulWidget {
   final VoidCallback onOpenMaps;
   final VoidCallback? onSave;
   final VoidCallback? onAddPhoto;
+  final VoidCallback? onSuggestPlace;
   final VoidCallback? onReviews;
   final VoidCallback? onCommunityPhotos;
 
@@ -1097,13 +1115,28 @@ class _PlaceDetailsCardState extends State<_PlaceDetailsCard> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    if (location == null)
+                    if (location == null) ...[
                       const _AccessibilityNote(
                         icon: Icons.info_outline_rounded,
                         text:
                             'No NavAble accessibility data for this place yet.',
-                      )
-                    else if (location.features.isEmpty)
+                      ),
+                      if (widget.onSuggestPlace != null) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: widget.onSuggestPlace,
+                          icon: const Icon(
+                            Icons.add_location_alt_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('Add accessibility info'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: kNavAbleNavy,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      ],
+                    ] else if (location.features.isEmpty)
                       const _AccessibilityNote(
                         icon: Icons.accessible_rounded,
                         text: 'No accessibility features reported yet.',

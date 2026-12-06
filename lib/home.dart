@@ -82,6 +82,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   AccessibleLocation? _pendingPhotoLocation;
   ReportKind? _reportKind; // null: Reports tab opens on the two choices
   GooglePlace? _pendingGooglePlace; // Google place to contribute to
+  SuggestedPlace? _pendingNewPlace; // map place without NavAble data
   int _photoCaptureRequestId = 0;
   AccessibleLocation? _selectedMapLocation;
   List<AccessibleLocation> _accessibleLocations = const [];
@@ -459,6 +460,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       _reportKind = ReportKind.feature;
       _pendingGooglePlace = null;
+      _pendingNewPlace = null;
       _pendingPhotoLocation = location;
       if (location != null) _selectedMapLocation = location;
       if (openCamera) _photoCaptureRequestId++;
@@ -480,7 +482,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       _reportKind = ReportKind.feature;
       _pendingPhotoLocation = null;
+      _pendingNewPlace = null;
       _pendingGooglePlace = place;
+      _selectedIndex = 2;
+    });
+  }
+
+  /// "Add accessibility info" on the Home card for a place NavAble has no
+  /// data for: the report suggests it as a new place for an admin to approve.
+  void _suggestNewPlace(SuggestedPlace place) {
+    if (widget.isGuest) {
+      _showMessage('Sign in to add accessibility information.');
+      return;
+    }
+    setState(() {
+      _reportKind = ReportKind.feature;
+      _pendingPhotoLocation = null;
+      _pendingGooglePlace = null;
+      _pendingNewPlace = place;
       _selectedIndex = 2;
     });
   }
@@ -1001,6 +1020,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _selectedIndex = index;
       _reportKind = null;
       _pendingGooglePlace = null;
+      _pendingNewPlace = null;
     });
     if (index == 3) _openAlerts();
   }
@@ -1662,6 +1682,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         onSubmitPlacePhoto: (location) =>
             _startPhotoSubmission(location: location),
+        onSuggestPlace: _suggestNewPlace,
         onShowReviews: (location) => _showReviewsSheet(
           context,
           location: location,
@@ -1709,6 +1730,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           onSubmitReport: _submitReport,
           initialKind: _reportKind,
           initialGooglePlace: _pendingGooglePlace,
+          initialNewPlace: _pendingNewPlace,
           onBackToHome: () => setState(() => _selectedIndex = 0),
           onOpenContributions: _openMySubmissions,
           onAddGuide: _addGuideAfterReport,
