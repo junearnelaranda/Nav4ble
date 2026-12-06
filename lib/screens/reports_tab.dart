@@ -859,6 +859,13 @@ class _ReportsPageState extends State<ReportsPage> {
           ),
         ],
       ),
+      const SizedBox(height: 4),
+      Text(
+        'Your photos and comment will be shown to everyone after an admin '
+        'approves them.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: context.navAbleSecondaryText, fontSize: 11),
+      ),
     ];
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

@@ -85,6 +85,20 @@ void main() {
     );
   });
 
+  testWidgets('tells users their photos become public', (tester) async {
+    for (final kind in ReportKind.values) {
+      await pumpReports(tester, width: 1440, kind: kind);
+      expect(
+        find.text(
+          'Your photos and comment will be shown to everyone after an admin '
+          'approves them.',
+        ),
+        findsOneWidget,
+        reason: '$kind form',
+      );
+    }
+  });
+
   testWidgets('PC form has the map on the right', (tester) async {
     await pumpReports(tester, width: 1440, kind: ReportKind.feature);
     final location = tester.getRect(find.text('Location'));

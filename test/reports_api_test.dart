@@ -43,6 +43,22 @@ void main() {
     expect(long, startsWith('[Construction] SM City Cebu: '));
   });
 
+  test('imageRow links the photo to its report', () {
+    final row = ReportsApi.imageRow(
+      imageId: 'i1',
+      userId: 'u1',
+      placeId: 'p1',
+      reportId: 'r1',
+      url: 'https://x/photo_0.jpg',
+      name: 'photo_0.jpg',
+      sizeBytes: 700,
+    );
+    expect(row['report_id'], 'r1');
+    expect(row['image_id'], 'i1');
+    expect(row['image_size'], 1);
+    expect(row['upload_status'], 'Uploaded');
+  });
+
   group('ReportsApi.suggestedPlaceRow', () {
     test('builds a pending place from the pinned spot', () {
       expect(

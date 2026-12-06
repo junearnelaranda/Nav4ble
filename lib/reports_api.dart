@@ -131,20 +131,15 @@ class MyReport {
     final id = row['report_id'];
     final created = DateTime.tryParse(row['created_at']?.toString() ?? '');
     if (id is! String || created == null) return null;
-    final text = (row['description'] as String? ?? '').trim();
-    final parts = RegExp(
-      r'^\[([^\]]+)\]\s*([^:]+?):\s*(.*)$',
-      dotAll: true,
-    ).firstMatch(text);
+    final parts = parseReportDescription(row['description'] as String? ?? '');
     final location = row['locations'];
     final place = location is Map ? location['location_name'] : null;
     return MyReport(
       id: id,
-      title: parts?.group(2)?.trim() ?? text,
-      detail: parts?.group(3)?.trim() ?? '',
+      title: parts.title,
+      detail: parts.detail,
       category:
-          parts?.group(1)?.trim() ??
-          (row['report_type'] as String? ?? 'Others'),
+          parts.category ?? (row['report_type'] as String? ?? 'Others'),
       placeName: place is String && place.trim().isNotEmpty
           ? place.trim()
           : 'a place',
@@ -152,6 +147,24 @@ class MyReport {
       createdAt: created.toLocal(),
     );
   }
+}
+
+/// Splits a description the app wrote as "[Category] Title: details" (see
+/// [ReportsApi.reportDescription]). Other text becomes the title, with no
+/// category.
+({String? category, String title, String detail}) parseReportDescription(
+  String description,
+) {
+  final text = description.trim();
+  final parts = RegExp(
+    r'^\[([^\]]+)\]\s*([^:]+?):\s*(.*)$',
+    dotAll: true,
+  ).firstMatch(text);
+  return (
+    category: parts?.group(1)?.trim(),
+    title: parts?.group(2)?.trim() ?? text,
+    detail: parts?.group(3)?.trim() ?? '',
+  );
 }
 
 class ReportsApi {
@@ -255,15 +268,17 @@ class ReportsApi {
           fileOptions: FileOptions(contentType: contentType),
         );
         paths.add(path);
-        imageRows.add({
-          'image_id': imageIds[index],
-          'user_id': user.id,
-          'location_id': placeId,
-          'image_url': storage.getPublicUrl(path),
-          'image_name': name,
-          'image_size': (photos[index].lengthInBytes + 1023) ~/ 1024, // KiB
-          'upload_status': 'Uploaded',
-        });
+        imageRows.add(
+          imageRow(
+            imageId: imageIds[index],
+            userId: user.id,
+            placeId: placeId,
+            reportId: reportId,
+            url: storage.getPublicUrl(path),
+            name: name,
+            sizeBytes: photos[index].lengthInBytes,
+          ),
+        );
       }
       firstPhotoUrl = imageRows.firstOrNull?['image_url'] as String?;
       await client.from('images').insert(imageRows);
@@ -353,6 +368,28 @@ class ReportsApi {
     if (value.contains('construction')) return 'Construction';
     return 'Others';
   }
+
+  /// One `images` row. `report_id` keeps every photo of a report together,
+  /// so all of them can show on the place once an admin publishes them.
+  @visibleForTesting
+  static Map<String, dynamic> imageRow({
+    required String imageId,
+    required String userId,
+    required String placeId,
+    required String reportId,
+    required String url,
+    required String name,
+    required int sizeBytes,
+  }) => {
+    'image_id': imageId,
+    'user_id': userId,
+    'location_id': placeId,
+    'report_id': reportId,
+    'image_url': url,
+    'image_name': name,
+    'image_size': (sizeBytes + 1023) ~/ 1024, // KiB
+    'upload_status': 'Uploaded',
+  };
 
   /// `reports.description` holds at most 500 characters.
   @visibleForTesting

@@ -18,12 +18,14 @@ const CONFIDENCE_FLOOR = 0.2;
 // ramp 0.33, elevator 0.39, restroom and tactile 0.24), set slightly toward
 // suggesting more, since an administrator verifies every result. Elevator
 // stays strict: the model mistakes ramps for elevators at about 27%.
+// Entrance has no test photos to tune from and few training photos, and it
+// labelled a person in a hallway at 32%, so it needs 50%.
 const CLASS_CUTOFFS: Record<string, number> = {
   ramp: 0.3,
   elevator: 0.39,
   accessible_restroom: 0.3,
   tactile: 0.3,
-  accessible_entrance: 0.3,
+  accessible_entrance: 0.5,
 };
 const DEFAULT_CUTOFF = 0.4;
 

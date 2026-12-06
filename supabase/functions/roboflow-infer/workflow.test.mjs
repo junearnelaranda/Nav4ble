@@ -41,6 +41,18 @@ test("only the best guess per feature is kept, best first", () => {
   ]);
 });
 
+test("a weak entrance guess is dropped", () => {
+  // A person in a hallway scored 32% as an entrance; entrances need 50%.
+  assert.equal(
+    filterDetections([{ class: "accessible_entrance", confidence: 0.32 }]).length,
+    0,
+  );
+  assert.equal(
+    filterDetections([{ class: "accessible_entrance", confidence: 0.5 }]).length,
+    1,
+  );
+});
+
 test("an unknown label needs at least 40%", () => {
   assert.equal(filterDetections([{ class: "stairs", confidence: 0.39 }]).length, 0);
   assert.equal(filterDetections([{ class: "stairs", confidence: 0.41 }]).length, 1);

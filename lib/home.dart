@@ -27,6 +27,7 @@ import 'points/points_api.dart';
 import 'profile_stats_api.dart';
 import 'reports_api.dart';
 import 'reviews_api.dart';
+import 'community_reports_api.dart';
 import 'screens/add_guide_screen.dart';
 import 'route_planner_api.dart';
 import 'saved_places_store.dart';
@@ -34,6 +35,7 @@ import 'utils/initials.dart';
 import 'welcome.dart';
 import 'widgets/confetti.dart';
 import 'widgets/adaptive_layout.dart';
+import 'widgets/community_photos_sheet.dart';
 import 'widgets/feature_guide_widgets.dart';
 import 'widgets/navable_shell.dart';
 import 'widgets/place_photo_carousel.dart';
@@ -119,6 +121,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _pageKey = GlobalKey();
   SubmittedReport? _lastSubmittedReport;
   bool _guideOpen = false;
+
+  /// Verified community reports per place, loaded once and shared by the
+  /// place card's count badge and the sheet (whose Retry asks again).
+  final _communityReports = CommunityReportsCache();
   bool _placeSearching = false;
   // Suggestions while typing: debounce timer, and a counter so a slow,
   // older answer never replaces a newer one.
@@ -401,6 +407,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// reload fails, and doesn't jump to the first place.
   Future<void> _loadAccessibleLocations({bool refresh = false}) async {
     _locationsLoadedAt = DateTime.now();
+    _communityReports.clear();
     try {
       final locations = await LocationsApi.getAccessibleLocations();
       if (!mounted) return;
@@ -1659,6 +1666,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           context,
           location: location,
           isGuest: widget.isGuest,
+        ),
+        communityReportsFor: _communityReports.get,
+        onShowCommunityPhotos: (location) => showCommunityPhotosSheet(
+          context,
+          placeName: location.name,
+          load: () => _communityReports.getOrRetry(location.id),
         ),
         guideSpot: _guideSpot,
         guideOpen: _guideOpen,

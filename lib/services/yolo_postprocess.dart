@@ -21,6 +21,11 @@ class Letterbox {
   int get padY => (inputSize - scaledHeight) ~/ 2;
 }
 
+/// Features that need a higher score than [decodeYoloOutput]'s default.
+/// Entrance has few training photos and none to test with, and it labelled
+/// a person in a hallway at 32%. Matches the online service's cutoff.
+const yoloClassCutoffs = <String, double>{'accessible_entrance': 0.5};
+
 /// Turns a YOLO11 output tensor (shape `[1, 4 + classes, anchors]`,
 /// exported without NMS) into detections shaped like Roboflow's:
 /// `{class, confidence, x, y, width, height}` with the box center and size
@@ -31,6 +36,7 @@ List<Map<String, dynamic>> decodeYoloOutput({
   required List<String> labels,
   required Letterbox letterbox,
   double confidenceThreshold = 0.25,
+  Map<String, double> classCutoffs = yoloClassCutoffs,
   double iouThreshold = 0.45,
   int maxDetections = 20,
 }) {
@@ -58,7 +64,7 @@ List<Map<String, dynamic>> decodeYoloOutput({
       if (at(4 + c, i) > at(4 + best, i)) best = c;
     }
     final score = at(4 + best, i);
-    if (score < confidenceThreshold) continue;
+    if (score < (classCutoffs[labels[best]] ?? confidenceThreshold)) continue;
     // Undo the letterbox: remove padding, then scale back to the photo.
     final cx = (at(0, i) * unit - letterbox.padX) / letterbox.scale;
     final cy = (at(1, i) * unit - letterbox.padY) / letterbox.scale;

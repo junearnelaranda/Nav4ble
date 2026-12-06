@@ -43,6 +43,8 @@ class _PlanPage extends StatelessWidget {
     required this.onSubmitAccessiblePhoto,
     required this.onSubmitPlacePhoto,
     required this.onShowReviews,
+    required this.communityReportsFor,
+    required this.onShowCommunityPhotos,
     required this.guideSpot,
     required this.guideOpen,
     required this.onGuideSpotChanged,
@@ -96,6 +98,11 @@ class _PlanPage extends StatelessWidget {
   final VoidCallback onSubmitAccessiblePhoto;
   final ValueChanged<AccessibleLocation> onSubmitPlacePhoto;
   final ValueChanged<AccessibleLocation> onShowReviews;
+
+  /// A place's verified community reports (cached), for the card's badge.
+  final Future<List<CommunityReport>> Function(String locationId)
+  communityReportsFor;
+  final ValueChanged<AccessibleLocation> onShowCommunityPhotos;
   final GuideSpot? guideSpot;
 
   /// A feature's guide is showing in place of the place card.
@@ -393,7 +400,11 @@ class _PlanPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
               ],
+              // Keyed: on narrow screens the buttons above leave this Column
+              // while a guide is open. Without a key the card would match
+              // their old slot, be rebuilt, and close the guide at once.
               Align(
+                key: const ValueKey('place-card'),
                 alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
@@ -422,6 +433,15 @@ class _PlanPage extends StatelessWidget {
                         onReviews: switch (place.accessibleLocation) {
                           null => null,
                           final location => () => onShowReviews(location),
+                        },
+                        onCommunityPhotos: switch (place.accessibleLocation) {
+                          null => null,
+                          final location => () =>
+                              onShowCommunityPhotos(location),
+                        },
+                        communityReports: switch (place.accessibleLocation) {
+                          null => null,
+                          final location => communityReportsFor(location.id),
                         },
                       ),
                     ),
@@ -858,6 +878,8 @@ class _AutoCollapsePlaceCard extends StatefulWidget {
     this.onSave,
     this.onAddPhoto,
     this.onReviews,
+    this.onCommunityPhotos,
+    this.communityReports,
   });
 
   final _SelectedPlace place;
@@ -865,6 +887,8 @@ class _AutoCollapsePlaceCard extends StatefulWidget {
   final VoidCallback? onSave;
   final VoidCallback? onAddPhoto;
   final VoidCallback? onReviews;
+  final VoidCallback? onCommunityPhotos;
+  final Future<List<CommunityReport>>? communityReports;
 
   @override
   State<_AutoCollapsePlaceCard> createState() => _AutoCollapsePlaceCardState();
@@ -937,6 +961,8 @@ class _AutoCollapsePlaceCardState extends State<_AutoCollapsePlaceCard> {
                     onSave: widget.onSave,
                     onAddPhoto: widget.onAddPhoto,
                     onReviews: widget.onReviews,
+                    onCommunityPhotos: widget.onCommunityPhotos,
+                    communityReports: widget.communityReports,
                   )
                 : _CollapsedPlaceCard(
                     key: ValueKey('collapsed-${widget.place.key}'),
@@ -959,6 +985,8 @@ class _PlaceDetailsCard extends StatefulWidget {
     this.onSave,
     this.onAddPhoto,
     this.onReviews,
+    this.onCommunityPhotos,
+    this.communityReports,
   });
 
   final _SelectedPlace place;
@@ -966,6 +994,10 @@ class _PlaceDetailsCard extends StatefulWidget {
   final VoidCallback? onSave;
   final VoidCallback? onAddPhoto;
   final VoidCallback? onReviews;
+  final VoidCallback? onCommunityPhotos;
+
+  /// Verified community reports, for the button's count badge.
+  final Future<List<CommunityReport>>? communityReports;
 
   @override
   State<_PlaceDetailsCard> createState() => _PlaceDetailsCardState();
@@ -1110,6 +1142,29 @@ class _PlaceDetailsCardState extends State<_PlaceDetailsCard> {
                             icon: const Icon(Icons.star_outline_rounded),
                             color: kNavAbleNavy,
                             visualDensity: VisualDensity.compact,
+                          ),
+                        if (widget.onCommunityPhotos != null)
+                          FutureBuilder<List<CommunityReport>>(
+                            future: widget.communityReports,
+                            builder: (context, snapshot) {
+                              final count = snapshot.data?.length ?? 0;
+                              return IconButton(
+                                tooltip:
+                                    'Community photos for ${place.name}'
+                                    '${count > 0 ? ', $count verified' : ''}',
+                                onPressed: widget.onCommunityPhotos,
+                                icon: Badge(
+                                  isLabelVisible: count > 0,
+                                  label: Text('$count'),
+                                  backgroundColor: NavAblePalette.greenDark,
+                                  child: const Icon(
+                                    Icons.photo_library_outlined,
+                                  ),
+                                ),
+                                color: kNavAbleNavy,
+                                visualDensity: VisualDensity.compact,
+                              );
+                            },
                           ),
                         if (widget.onSave != null)
                           IconButton(

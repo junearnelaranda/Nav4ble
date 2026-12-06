@@ -496,6 +496,68 @@ void main() {
     });
   });
 
+  // Mirrors the Home tab on a phone: the map buttons sit above the card in
+  // the same Column and step aside while a guide is open. The card keeps its
+  // key so the panel (and its open guide) survives the buttons leaving.
+  testWidgets('a guide stays open when the buttons above it hide', (
+    tester,
+  ) async {
+    final harness = Harness();
+    var guideOpen = false;
+    late StateSetter setOuter;
+    final load = returns([guide()]);
+    await tester.pumpWidget(
+      app(
+        StatefulBuilder(
+          builder: (context, setState) {
+            setOuter = setState;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!guideOpen) ...[
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: Text('BUTTONS'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Align(
+                  key: const ValueKey('place-card'),
+                  alignment: Alignment.centerLeft,
+                  child: PlaceGuidePanel(
+                    locationId: 'place-a',
+                    features: const ['Elevator', 'Parking'],
+                    isGuest: false,
+                    placeCard: const Text('PLACE CARD'),
+                    loadGuides: load,
+                    onSpotChanged: harness.spots.add,
+                    onAddGuide: harness.added.add,
+                    onGoToSpot: harness.wentTo.add,
+                    onDirections: () {},
+                    onOpenChanged: (open) {
+                      harness.opened.add(open);
+                      setOuter(() => guideOpen = open);
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('BUTTONS'), findsOneWidget);
+
+    await tester.tap(icon('Elevator'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('BUTTONS'), findsNothing);
+    expect(find.text('Beside the supermarket'), findsOneWidget);
+    expect(harness.opened.last, isTrue);
+  });
+
   test('every feature has its own icon', () {
     expect(iconForFeature('Wheelchair ramp'), Icons.accessible_forward_rounded);
     expect(iconForFeature('Elevator'), Icons.elevator_outlined);

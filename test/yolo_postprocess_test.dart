@@ -76,6 +76,20 @@ void main() {
     expect(detections.single['y'], 360.0);
   });
 
+  test('a feature with its own cutoff drops weaker guesses', () {
+    final detections = decodeYoloOutput(
+      anchors: 2,
+      labels: const ['ramp', 'accessible_entrance'],
+      letterbox: letterbox,
+      output: tensor([
+        [0.3, 0.5, 0.1, 0.1, 0.3, 0.0], // ramp 30%: kept (default 25%)
+        [0.7, 0.5, 0.1, 0.1, 0.0, 0.32], // entrance 32%: under 50%, dropped
+      ]),
+    );
+
+    expect(detections.map((d) => d['class']), ['ramp']);
+  });
+
   test('rejects an output that does not match the labels', () {
     expect(
       () => decodeYoloOutput(
