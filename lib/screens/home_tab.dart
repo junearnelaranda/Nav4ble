@@ -148,10 +148,23 @@ class _PlanPage extends StatelessWidget {
   Widget _placeCardWithGuides(_SelectedPlace place, Widget card) {
     final location = place.accessibleLocation;
     final addMissing = onAddMissingFeature;
-    if (location == null ||
-        (location.features.isEmpty && addMissing == null)) {
-      return card;
+    if (location == null) {
+      // Not in NavAble yet: + sends the same request as "Add accessibility
+      // info", which an admin verifies.
+      if (addMissing == null) return card;
+      return PlaceAddFeaturePanel(
+        key: ValueKey('add-feature-${place.name}'),
+        placeCard: card,
+        onAdd: () => onSuggestPlace(
+          SuggestedPlace(
+            name: place.name,
+            latitude: place.latitude,
+            longitude: place.longitude,
+          ),
+        ),
+      );
     }
+    if (location.features.isEmpty && addMissing == null) return card;
     return PlaceGuidePanel(
       key: ValueKey('guides-${location.id}'),
       locationId: location.id,

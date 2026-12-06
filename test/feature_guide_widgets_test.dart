@@ -751,6 +751,28 @@ void main() {
     });
   });
 
+  group('a place NavAble does not list yet', () {
+    testWidgets('shows the + icon above its card', (tester) async {
+      var added = 0;
+      await tester.pumpWidget(
+        app(
+          PlaceAddFeaturePanel(
+            placeCard: const Text('PLACE CARD'),
+            onAdd: () => added++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('PLACE CARD'), findsOneWidget);
+      expect(
+        tester.getRect(addMissingIcon).bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('PLACE CARD')).top),
+      );
+      await tester.tap(addMissingIcon);
+      expect(added, 1);
+    });
+  });
+
   group('place feature tags', () {
     Widget tagsInPanel({
       required List<FeatureGuide> guides,

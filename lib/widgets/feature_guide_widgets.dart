@@ -664,6 +664,38 @@ class _FeatureIcon extends StatelessWidget {
   }
 }
 
+/// A place NavAble does not list yet: the + icon above its card asks
+/// visitors to add what it has, for an admin to verify.
+class PlaceAddFeaturePanel extends StatelessWidget {
+  const PlaceAddFeaturePanel({
+    super.key,
+    required this.placeCard,
+    required this.onAdd,
+  });
+
+  final Widget placeCard;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _FeatureIconRow(
+          features: const [],
+          hasGuide: (_) => false,
+          hasPhotos: (_) => false,
+          selected: null,
+          onTap: (_) {},
+          onAddMissing: onAdd,
+        ),
+        placeCard,
+      ],
+    );
+  }
+}
+
 /// "+": suggest a feature the place has that NavAble does not list yet.
 class _AddMissingIcon extends StatelessWidget {
   const _AddMissingIcon({required this.onTap});
