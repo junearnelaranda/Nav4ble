@@ -32,8 +32,8 @@ class LegalScreen extends StatelessWidget {
 
   final LegalDoc doc;
 
-  static const termsUpdated = 'Last updated November 8, 2026';
-  static const privacyUpdated = 'Last updated November 30, 2026';
+  static const termsUpdated = 'Last updated December 8, 2026';
+  static const privacyUpdated = 'Last updated December 8, 2026';
 
   static void open(BuildContext context, LegalDoc doc) {
     Navigator.of(context).push(
@@ -127,7 +127,9 @@ const _terms = [
         "photographing people's faces, plate numbers or other personal "
         'details. Admins review every report and photo and may edit, reject '
         'or remove it. By submitting, you let NavAble show approved '
-        'information and photos to other users.',
+        'information and photos to other users, and use your photos to train '
+        'and test its accessibility-detection AI, as the Privacy Policy '
+        'explains.',
   ),
   (
     'Points, levels and rewards',
@@ -197,6 +199,16 @@ const _privacy = [
         'services provide the map, place search and routes. Photo scanning '
         'runs on your phone when possible; otherwise the photo is sent to '
         'Roboflow for analysis.',
+  ),
+  (
+    'Improving the AI',
+    'To help the AI recognize accessibility features found in the '
+        'Philippines, photos you submit in reports and feature guides may be '
+        'used to train and test the AI. Training copies are stored in '
+        "NavAble's Roboflow project, without your name or email address, and "
+        'only the accessibility features in them are labelled. To keep your '
+        'photos out of future training, send a request through Report a bug '
+        'or email nav4ble@gmail.com.',
   ),
   (
     'Your choices',

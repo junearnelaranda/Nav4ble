@@ -56,3 +56,6 @@ app.*.map.json
 
 # Local Claude Code settings
 .claude/
+
+# Photos exported for AI training (user data: never commit)
+ai/exports/

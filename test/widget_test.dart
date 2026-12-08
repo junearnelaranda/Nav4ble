@@ -39,6 +39,29 @@ void main() {
     expect(find.text('Using NavAble'), findsOneWidget);
   });
 
+  testWidgets('the Privacy Policy says photos may train the AI', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(const LegalScreen(doc: LegalDoc.privacy)),
+    );
+    await tester.scrollUntilVisible(find.text('Improving the AI'), 300);
+    expect(
+      find.textContaining('train and test the AI', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the Terms say submitted photos may train the AI', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(const LegalScreen(doc: LegalDoc.terms)));
+    await tester.scrollUntilVisible(
+      find.textContaining('accessibility-detection AI'),
+      300,
+    );
+  });
+
   testWidgets('welcome fits phones, tablets and desktops without overflow', (
     tester,
   ) async {
@@ -96,7 +119,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(_app(const LegalScreen(doc: LegalDoc.privacy)));
-    expect(find.text('Last updated November 30, 2026'), findsOneWidget);
+    expect(find.text('Last updated December 8, 2026'), findsOneWidget);
     expect(find.text('If you continue with Google'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.textContaining('Top Contributors leaderboard'),
